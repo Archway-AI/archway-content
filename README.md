@@ -1,0 +1,34 @@
+# Archway Content
+
+Open-source, **Apache-2.0** building blocks for Git-native MDX blogs, documentation portals, help centers, changelogs, lossless block editors, and agent-first content pipelines.
+
+## Packages
+
+| Package | Version | Description |
+| --- | --- | --- |
+| [`@archwayai/cms-core`](./packages/cms-core) | `1.1.0` | Design-free content core: pluggable content-type registry, Velite collection builder, draft-forcing GitHub/local writer, in-process publish gate, GEO/AEO + `/llms.txt` builders, headless docs navigation, pure static search, and optional runtime Blob projection. |
+| [`@archwayai/docs-ui`](./packages/docs-ui) | `1.0.1` | Scoped React 19 / Next.js 16 reading layouts, navigation, search primitives, `DsDataTable`, and 8 built-in WCAG-verified themes (`neutral`, `archway`, `mono`, `console`, `paper`, `ink`, `plat`, `press`) plus `defineDsTheme()` for custom brand themes. |
+| [`@archwayai/mdx-blocks`](./packages/mdx-blocks) | `1.0.0` | Lossless, UI-free MDX ↔ structured block (`VBlock[]`) bridge with byte-exact `rawMdx` preservation for custom JSX, GFM tables, and non-standard Markdown, plus `validateMdx()`. |
+| [`@archwayai/cms-mcp`](./packages/cms-mcp) | `1.0.0` | Zero-third-party-dependency MCP JSON-RPC 2.0 `stdio` server (`archway-cms-mcp`) and CLI (`archway-cms`) with read-only inspection, search, docs nav, `/llms.txt`, lint/block tools, and draft-only two-key Decision Card write gates. |
+
+## Install
+
+```bash
+pnpm add @archwayai/cms-core @archwayai/docs-ui @archwayai/mdx-blocks @archwayai/cms-mcp
+```
+
+All packages are published publicly on `registry.npmjs.org` — no registry authentication required.
+
+## Quick Verification (Local Development)
+
+Requires Node.js >= 22.6.0 and pnpm >= 10.0.0:
+
+```bash
+pnpm install
+pnpm verify
+```
+
+## License
+
+Apache-2.0. See [LICENSE](./LICENSE) and [NOTICE](./NOTICE).
+Per Apache-2.0 Section 6, the Archway name and brand marks (`@archwayai/docs-ui/brand`) remain trademarks of Archway AI.

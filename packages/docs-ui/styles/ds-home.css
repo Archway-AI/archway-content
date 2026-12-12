@@ -1,0 +1,752 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   Homepage direction previews — /preview/home/{install,editorial,platform}
+
+   Scoped under .ds-hv-* so nothing here leaks into the shared DS stylesheets.
+   Colour comes ONLY from --ds-* role tokens. Accent budget per page (00 §5):
+   the hero eyebrow (.ds-eyebrow), the header's active tab, and the primary
+   button (--ds-cta-fill). Nothing in this file paints --ds-accent directly.
+   Section labels (.ds-hv-label) are therefore --ds-muted, not accent.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.ds-hv-wrap {
+  max-width: var(--ds-measure-hero);
+  margin-inline: auto;
+  padding-inline: var(--ds-space-6);
+}
+
+.ds-hv-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2) var(--ds-space-4);
+  padding: var(--ds-space-2) var(--ds-space-6);
+  background: var(--ds-surface-strong);
+  border-bottom: 1px solid var(--ds-line-soft);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-meta-lh);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-muted);
+}
+.ds-hv-preview-bar__group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-1) var(--ds-space-3);
+}
+.ds-hv-preview-bar a {
+  color: var(--ds-muted);
+  text-decoration: none;
+  padding-block: var(--ds-space-1);
+  border-bottom: 1px solid transparent;
+}
+.ds-hv-preview-bar a:hover {
+  color: var(--ds-foreground);
+}
+.ds-hv-preview-bar a[aria-current='true'] {
+  color: var(--ds-foreground);
+  border-bottom-color: var(--ds-foreground);
+}
+
+/* ── Shared primitives ─────────────────────────────────────────────────── */
+
+.ds-hv-label {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-eyebrow-size);
+  line-height: var(--ds-eyebrow-lh);
+  letter-spacing: var(--ds-eyebrow-tracking);
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--ds-muted);
+  margin: 0 0 var(--ds-space-4);
+}
+
+.ds-hv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-3);
+}
+
+/* Flat pills, no shadow: every reference site's primary CTA is flat. */
+.ds-hv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-height: 2.5rem;
+  padding: 0 var(--ds-space-6);
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-body-sm-size);
+  line-height: 1;
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: none;
+  white-space: nowrap;
+}
+.ds-hv-btn--primary {
+  background: var(--ds-cta-fill);
+  color: var(--ds-cta-label);
+}
+.ds-hv-btn--primary:hover {
+  color: var(--ds-cta-label);
+  filter: brightness(1.08);
+}
+.ds-hv-btn--secondary {
+  background: var(--ds-surface-strong);
+  border-color: var(--ds-line);
+  color: var(--ds-foreground);
+}
+.ds-hv-btn--secondary:hover {
+  background: var(--ds-hover);
+}
+
+/* Proof row: real numbers only. Mono figure, sans caption. */
+.ds-hv-proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-4) var(--ds-space-10);
+  list-style: none;
+  margin: 0;
+  padding: var(--ds-space-6) 0;
+  border-top: 1px solid var(--ds-line-soft);
+  border-bottom: 1px solid var(--ds-line-soft);
+}
+.ds-hv-proof li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.ds-hv-proof__n {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-h3-size);
+  line-height: var(--ds-h3-lh);
+  font-weight: 500;
+  color: var(--ds-foreground);
+}
+.ds-hv-proof__label {
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+  color: var(--ds-muted);
+}
+.ds-hv-proof__label a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+/* Text-only writing list without thumbnails. */
+.ds-hv-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ds-hv-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ds-space-1) var(--ds-space-6);
+  padding: var(--ds-space-4) 0;
+  border-top: 1px solid var(--ds-line-soft);
+}
+.ds-hv-list li:last-child {
+  border-bottom: 1px solid var(--ds-line-soft);
+}
+.ds-hv-list__meta {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-meta-lh);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-muted);
+  white-space: nowrap;
+}
+.ds-hv-list__title {
+  font-size: var(--ds-body-size);
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--ds-foreground);
+  text-decoration: none;
+}
+.ds-hv-list__title:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ds-hv-list__desc {
+  margin: var(--ds-space-1) 0 0;
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+  color: var(--ds-muted);
+  /* Capped in ch, not against --ds-measure: on a hub surface that token is
+     1088px, wider than the column the description already gets (measured
+     850px), so it never bound. 68ch lands inside the 60-75 character band
+     the baseline holds prose to (00 §3). */
+  max-width: 68ch;
+}
+@media (min-width: 768px) {
+  /* Two problems here, and the obvious fix for the first causes the second.
+
+     The meta column was a fixed 9rem, but the meta is nowrap and
+     "19 Oct 2025 · 12 min" at 13px mono exceeds 144px — it overflowed its
+     track and ran into the title with no gap ("12 minCustomizing…").
+
+     Switching the track to max-content fixes the collision but each <li> is
+     its OWN grid container, so every row then sized its column independently
+     and the titles stopped aligning (382px on one row, 390px on the next).
+
+     So the list owns the tracks and each row adopts them with subgrid: one
+     shared column, as wide as the longest date+duration in the list, with
+     every title on the same left edge. */
+  .ds-hv-list {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+  .ds-hv-list li {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .ds-hv-list__meta {
+    padding-top: 0.2rem;
+  }
+}
+
+.ds-hv-section {
+  padding-block: var(--ds-space-12);
+}
+.ds-hv-section + .ds-hv-section {
+  border-top: 1px solid var(--ds-line-soft);
+}
+.ds-hv-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ds-space-4);
+  margin-bottom: var(--ds-space-4);
+}
+.ds-hv-section__head .ds-hv-label {
+  margin: 0;
+}
+.ds-hv-more {
+  font-size: var(--ds-body-sm-size);
+  color: var(--ds-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ds-hv-more:hover {
+  color: var(--ds-foreground);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ══ A · INSTALL ═══════════════════════════════════════════════════════════
+   Product as command. One column, tight measure, nearly no imagery.       */
+
+.ds-hv-install .ds-hv-hero {
+  padding-block: var(--ds-space-16) var(--ds-space-12);
+  max-width: var(--ds-measure-wide);
+}
+.ds-hv-install .ds-hv-h1 {
+  margin: var(--ds-space-3) 0 0;
+  font-size: clamp(2.25rem, 5vw, var(--ds-display-size));
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  font-weight: 400;
+  max-width: 20ch;
+}
+.ds-hv-install .ds-hv-sub {
+  margin: var(--ds-space-6) 0 0;
+  font-size: var(--ds-dek-size);
+  line-height: var(--ds-dek-lh);
+  letter-spacing: var(--ds-dek-tracking);
+  color: var(--ds-muted);
+  max-width: 52ch;
+}
+
+.ds-hv-term {
+  margin: var(--ds-space-10) 0 var(--ds-space-6);
+  border: 1px solid var(--ds-code-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-code-bg);
+  color: var(--ds-code-text);
+  font-family: var(--ds-font-mono);
+  overflow: hidden;
+}
+.ds-hv-term__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-2) var(--ds-space-4);
+  border-bottom: 1px solid var(--ds-code-border);
+  font-size: var(--ds-meta-size);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-code-muted);
+}
+.ds-hv-term__copy {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--ds-code-border);
+  border-radius: var(--ds-radius-sm);
+  padding: 0.125rem var(--ds-space-2);
+  color: var(--ds-code-muted);
+  font: inherit;
+  font-size: var(--ds-eyebrow-size);
+  letter-spacing: var(--ds-eyebrow-tracking);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.ds-hv-term__copy:hover,
+.ds-hv-term__copy[data-copied='true'] {
+  color: var(--ds-code-text);
+}
+.ds-hv-term__copy:focus-visible {
+  outline: 2px solid var(--ds-code-text);
+  outline-offset: 2px;
+}
+.ds-hv-term pre {
+  margin: 0;
+  padding: var(--ds-space-4);
+  font-size: var(--ds-body-sm-size);
+  line-height: 1.7;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.ds-hv-term__prompt {
+  color: var(--ds-code-muted);
+  user-select: none;
+}
+
+.ds-hv-caps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.ds-hv-caps li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ds-space-1) var(--ds-space-6);
+  padding: var(--ds-space-3) 0;
+  border-top: 1px solid var(--ds-line-soft);
+}
+.ds-hv-caps li:last-child {
+  border-bottom: 1px solid var(--ds-line-soft);
+}
+.ds-hv-caps__k {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-body-sm-lh);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-foreground);
+}
+.ds-hv-caps__k a {
+  color: inherit;
+  text-decoration: none;
+}
+.ds-hv-caps__k a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ds-hv-caps__v {
+  margin: 0;
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+  color: var(--ds-muted);
+}
+@media (min-width: 768px) {
+  .ds-hv-caps li {
+    grid-template-columns: 14rem minmax(0, 1fr);
+  }
+}
+
+/* ══ B · EDITORIAL ═════════════════════════════════════════════════════════
+   The writing is the product. Strong type, one stream, no cards.          */
+
+.ds-hv-editorial .ds-hv-masthead {
+  padding-block: var(--ds-space-12) var(--ds-space-6);
+  border-bottom: 1px solid var(--ds-line);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--ds-space-2) var(--ds-space-6);
+}
+.ds-hv-editorial .ds-hv-masthead .ds-eyebrow {
+  margin: 0;
+}
+.ds-hv-editorial .ds-hv-masthead__count {
+  margin: 0;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-meta-lh);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-muted);
+}
+
+.ds-hv-editorial .ds-hv-lead {
+  padding-block: var(--ds-space-12);
+  max-width: var(--ds-measure-hero);
+}
+.ds-hv-editorial .ds-hv-lead__kicker {
+  margin: 0 0 var(--ds-space-3);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-meta-lh);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-muted);
+}
+.ds-hv-editorial .ds-hv-h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 6vw, 4rem);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  font-weight: 400;
+  max-width: 18ch;
+  text-wrap: balance;
+}
+.ds-hv-editorial .ds-hv-h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+.ds-hv-editorial .ds-hv-h1 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.08em;
+  text-decoration-thickness: 2px;
+}
+.ds-hv-editorial .ds-hv-lead__dek {
+  margin: var(--ds-space-6) 0 0;
+  font-size: clamp(var(--ds-dek-size), 2vw, 1.5rem);
+  line-height: 1.5;
+  letter-spacing: var(--ds-dek-tracking);
+  color: var(--ds-muted);
+  max-width: 48ch;
+}
+.ds-hv-editorial .ds-hv-lead__meta {
+  margin: var(--ds-space-6) 0 0;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-meta-lh);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-muted);
+}
+.ds-hv-editorial .ds-hv-actions {
+  margin-top: var(--ds-space-6);
+}
+
+.ds-hv-stream {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ds-hv-stream__year {
+  padding: var(--ds-space-6) 0 var(--ds-space-2);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-eyebrow-size);
+  letter-spacing: var(--ds-eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--ds-muted);
+}
+.ds-hv-stream__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ds-space-1) var(--ds-space-6);
+  padding: var(--ds-space-6) 0;
+  border-top: 1px solid var(--ds-line-soft);
+}
+.ds-hv-stream__aside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2) var(--ds-space-3);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-meta-lh);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-muted);
+}
+.ds-hv-stream__kind {
+  color: var(--ds-foreground);
+}
+.ds-hv-stream__title {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-h3-size);
+  line-height: var(--ds-h3-lh);
+  letter-spacing: var(--ds-h3-tracking);
+  font-weight: 400;
+  color: var(--ds-foreground);
+}
+.ds-hv-stream__title a {
+  color: inherit;
+  text-decoration: none;
+}
+.ds-hv-stream__title a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.ds-hv-stream__desc {
+  margin: var(--ds-space-2) 0 0;
+  font-size: var(--ds-body-size);
+  line-height: 1.6;
+  color: var(--ds-muted);
+  max-width: 60ch;
+}
+@media (min-width: 768px) {
+  .ds-hv-stream__item {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+  .ds-hv-stream__aside {
+    flex-direction: column;
+    gap: var(--ds-space-1);
+    padding-top: 0.35rem;
+  }
+}
+
+.ds-hv-ref {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ds-space-10);
+}
+.ds-hv-ref__group h3 {
+  margin: 0 0 var(--ds-space-2);
+  font-size: var(--ds-body-size);
+  line-height: var(--ds-body-lh);
+  font-weight: 600;
+}
+.ds-hv-ref__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ds-hv-ref__list li {
+  padding: var(--ds-space-1) 0;
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+}
+.ds-hv-ref__list a {
+  color: var(--ds-foreground);
+  text-decoration: none;
+}
+.ds-hv-ref__list a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ds-hv-ref__section {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-eyebrow-size);
+  letter-spacing: var(--ds-eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--ds-muted);
+  margin-left: var(--ds-space-2);
+}
+@media (min-width: 768px) {
+  .ds-hv-ref {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ══ C · PLATFORM ══════════════════════════════════════════════════════════
+   Product proof: the shell itself, capability cards, agent story. Denser.  */
+
+.ds-hv-platform .ds-hv-hero {
+  padding-block: var(--ds-space-16) var(--ds-space-10);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ds-hv-platform .ds-hv-h1 {
+  margin: var(--ds-space-3) 0 0;
+  font-size: clamp(2.25rem, 4.5vw, 3.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  font-weight: 500;
+  max-width: 22ch;
+  text-wrap: balance;
+}
+.ds-hv-platform .ds-hv-sub {
+  margin: var(--ds-space-6) auto 0;
+  font-size: var(--ds-dek-size);
+  line-height: var(--ds-dek-lh);
+  letter-spacing: var(--ds-dek-tracking);
+  color: var(--ds-muted);
+  max-width: 54ch;
+}
+.ds-hv-platform .ds-hv-actions {
+  margin-top: var(--ds-space-6);
+  justify-content: center;
+}
+
+.ds-hv-frame-wrap {
+  margin: 0 0 var(--ds-space-6);
+  padding: var(--ds-space-3);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface-strong);
+}
+.ds-hv-frame {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-line);
+  background: var(--ds-background);
+}
+.ds-hv-frame iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  background: var(--ds-background);
+}
+.ds-hv-frame__caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ds-space-2) var(--ds-space-4);
+  margin: var(--ds-space-3) var(--ds-space-1) 0;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-meta-lh);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-muted);
+}
+.ds-hv-frame__caption a {
+  color: var(--ds-foreground);
+  text-decoration: none;
+}
+.ds-hv-frame__caption a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.ds-hv-platform .ds-cards {
+  margin-bottom: 0;
+}
+
+.ds-hv-agent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ds-space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ds-hv-agent li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-4);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface);
+}
+.ds-hv-agent__k {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-meta-lh);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-foreground);
+  font-weight: 500;
+}
+.ds-hv-agent__k a {
+  color: inherit;
+  text-decoration: none;
+}
+.ds-hv-agent__k a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ds-hv-agent__v {
+  margin: 0;
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+  color: var(--ds-muted);
+}
+.ds-hv-agent__v code {
+  font-family: var(--ds-font-mono);
+  font-size: 0.9em;
+  color: var(--ds-foreground);
+  background: var(--ds-surface-strong);
+  border: 1px solid var(--ds-line-soft);
+  border-radius: var(--ds-radius-sm);
+  padding: 0.05em 0.3em;
+}
+@media (min-width: 768px) {
+  .ds-hv-agent {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1120px) {
+  .ds-hv-agent {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ── Mobile gutter (02 §4): 16px, never less; never a horizontal scroll ── */
+@media (max-width: 767px) {
+  .ds-hv-wrap,
+  .ds-hv-preview-bar {
+    padding-inline: var(--ds-gutter);
+  }
+  .ds-hv-section {
+    padding-block: var(--ds-space-10);
+  }
+  .ds-hv-install .ds-hv-hero,
+  .ds-hv-platform .ds-hv-hero {
+    padding-block: var(--ds-space-12) var(--ds-space-10);
+  }
+  .ds-hv-platform .ds-hv-hero {
+    text-align: left;
+    align-items: flex-start;
+  }
+  .ds-hv-platform .ds-hv-sub {
+    margin-inline: 0;
+  }
+  .ds-hv-platform .ds-hv-actions {
+    justify-content: flex-start;
+  }
+  .ds-hv-proof {
+    gap: var(--ds-space-4) var(--ds-space-6);
+  }
+  .ds-hv-btn {
+    white-space: normal;
+  }
+}
+
+/* Touch targets at phone width.
+
+   These live here, not in ds-layout.css, because home.css is imported from
+   shared.tsx — a component-level import lands after the globals chain, so
+   a rule there wins on order regardless of specificity. Fighting that with
+   !important would be the wrong fix.
+
+   Controls only. The inline /llms.txt links inside sentences are left alone:
+   WCAG 2.5.8 exempts links in a block of text, and padding them would break
+   the line rhythm they sit in. */
+@media (max-width: 767px) {
+  .ds-hv-btn {
+    min-height: 2.75rem;
+  }
+
+  /* "All posts" is a section control, not prose. */
+  .ds-hv-more {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  /* The whole row becomes the target rather than the 19px line of text.
+     Padding the title instead would change the list's vertical rhythm; an
+     overlay keeps the typography identical and makes the row behave the way
+     a reader already expects it to. */
+  .ds-hv-list li {
+    position: relative;
+  }
+  .ds-hv-list__title::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+}

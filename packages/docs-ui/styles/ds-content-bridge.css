@@ -1,0 +1,258 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   shadcn bridge
+
+   shadcn/ui components read the template's own token names (--background,
+   --primary, --border, --muted-foreground, ...). Without this block a
+   <Badge> or <Card> inside a content surface would render in the template's
+   default palette while the prose around it followed the active ds theme —
+   themes would only half-apply.
+
+   Scoped to .ds-surface on purpose: Studio and every existing route sit
+   outside it and are completely unaffected.
+
+   Two mappings are NOT what their names suggest, and getting them backwards
+   is the trap this comment exists to prevent:
+     · shadcn --muted is a SUBTLE SURFACE, not text. Its text is
+       --muted-foreground. So --muted → --ds-surface-strong.
+     · shadcn --accent is a HOVER SURFACE, not the brand accent. So
+       --accent → --ds-hover. --primary / --ring map to the theme's neutral
+       CTA and accent here. Inside the app workspaces the product brand
+       (--ds-brand) reaches primary ACTIONS through the CTA pair remapped on
+       `.ops-surface .app-shell` (components/shell/app-frame.css), and
+       --primary stays neutral there, so selection states never turn brand.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.ds-surface {
+  --background: var(--ds-background);
+  --foreground: var(--ds-foreground);
+
+  --card: var(--ds-surface);
+  --card-foreground: var(--ds-foreground);
+  --popover: var(--ds-overlay, var(--ds-surface));
+  --popover-foreground: var(--ds-foreground);
+
+  --muted: var(--ds-surface-strong); /* surface, not text */
+  --muted-foreground: var(--ds-muted); /* the text */
+
+  --border: var(--ds-line);
+  --input: var(--ds-line);
+  --field-border: var(--ds-line-strong); /* field BORDERS only; --input also paints dark fills */
+  --ring: var(--ds-accent);
+
+  --primary: var(--ds-cta-fill);
+  --primary-foreground: var(--ds-cta-label);
+  --secondary: var(--ds-surface-strong);
+  --secondary-foreground: var(--ds-foreground);
+
+  --accent: var(--ds-hover); /* hover surface, NOT the brand accent */
+  --accent-foreground: var(--ds-foreground);
+
+  --destructive: var(--ds-danger);
+  --destructive-foreground: var(--ds-cta-label);
+}
+
+/* ── Scope root: the shadcn token bridge ───────────────────────────────────
+   The shells render a scope root ([data-ds-root], DsScopeRoot) and every
+   docs portal (Dialog, Sheet, DropdownMenu, Tooltip) mounts in a container
+   inside it, so shadcn primitives inside the docs surface resolve to docs
+   colours. Nothing is published on <html> or :root: a host's own root tokens
+   are never overridden, and routes without a docs surface stay untouched. */
+
+[data-ds-root] {
+  --background: var(--ds-background);
+  --foreground: var(--ds-foreground);
+  --card: var(--ds-surface);
+  --card-foreground: var(--ds-foreground);
+  --popover: var(--ds-overlay, var(--ds-surface));
+  --popover-foreground: var(--ds-foreground);
+  --muted: var(--ds-surface-strong);
+  --muted-foreground: var(--ds-muted);
+  --border: var(--ds-line);
+  --input: var(--ds-line);
+  --field-border: var(--ds-line-strong); /* field BORDERS only; --input also paints dark fills */
+  --ring: var(--ds-accent);
+  --primary: var(--ds-cta-fill);
+  --primary-foreground: var(--ds-cta-label);
+  --secondary: var(--ds-surface-strong);
+  --secondary-foreground: var(--ds-foreground);
+  --accent: var(--ds-hover);
+  --accent-foreground: var(--ds-foreground);
+  --destructive: var(--ds-danger);
+  --destructive-foreground: var(--ds-cta-label);
+  /* Radius: without this, shadcn's rounded-md resolves to 6px and rounded-sm
+     to 4px, outside the 8/12/16 system in 02 §3. */
+  --radius: var(--ds-radius-md);
+}
+
+/* ── MDX rebind ────────────────────────────────────────────────────────────
+   The template's MDX components are already tokenised via --mdx-code-*, so
+   this maps those onto the design system rather than restyling components.
+
+   Two things being corrected:
+     · code blocks stay flat and theme-owned rather than carrying a hard-coded
+       gradient that clashes with light themes.
+     · --mdx-code-inline-text was #9f1239 rose, a fifth hue the closed
+       palette forbids (00 §2).                                             */
+
+.ds-surface {
+  --mdx-code-bg: var(--ds-code-bg);
+  --mdx-code-bg-elevated: var(--ds-code-bg);
+  --mdx-code-border: var(--ds-code-border);
+  --mdx-code-text: var(--ds-code-text);
+  --mdx-code-muted: var(--ds-code-muted);
+
+  --mdx-code-inline-bg: var(--ds-surface-strong);
+  --mdx-code-inline-border: var(--ds-line-soft);
+  --mdx-code-inline-text: var(--ds-foreground);
+
+  /* Highlights draw from the closed set, not from arbitrary blue/amber. */
+  --mdx-code-line-highlight: color-mix(in oklab, var(--ds-info) 14%, transparent);
+  --mdx-code-char-highlight: color-mix(in oklab, var(--ds-warning) 20%, transparent);
+}
+
+/* Flatten the block: no gradient, no glow, system radius. */
+.ds-surface .mdx-code-block__pre {
+  background: var(--ds-code-bg);
+  box-shadow: none;
+  border-radius: var(--ds-radius-md);
+  font-family: var(--ds-font-mono);
+}
+
+.ds-surface .mdx-code-block__pre code {
+  font-family: var(--ds-font-mono);
+}
+
+/* The language/filename pills were hard-coded slate on white-alpha.
+
+   The pill's `color:` must stay a --ds-code-* token: app/globals.css:205
+   positions .mdx-code-block__meta absolutely inside the relative
+   .mdx-code-block, so the pill overlays the <pre> (--ds-code-bg, dark in
+   every theme and mode), not the page ground. A page-ground token here
+   (e.g. --ds-muted) is dark-on-dark in light themes — see
+   tests/lib/ds-codeblock-label-contrast.test.ts. */
+.ds-surface .mdx-code-block__filename,
+.ds-surface .mdx-code-block__language {
+  background: color-mix(in oklab, var(--ds-code-text) 10%, transparent);
+  border-color: var(--ds-code-border);
+  color: var(--ds-code-muted);
+  box-shadow: none;
+  backdrop-filter: none;
+  border-radius: var(--ds-radius-sm);
+  font-weight: 500;
+}
+
+/* ── Callout rebind ───────────────────────────────────────────────────────
+   Callout hard-codes eight Tailwind palette colours across four variants.
+   Inside a content surface those are replaced by the closed semantic set
+   (00 §2) so callouts follow the theme. Outside .ds-surface the component
+   is untouched and the existing blog keeps its current appearance.
+
+   !important is needed only because Tailwind utility classes and these
+   rules land in the same cascade layer; the alternative is editing the
+   component's class strings, which would change non-ds usage too. */
+
+.ds-surface [data-ds-tone] {
+  background: color-mix(in oklab, var(--ds-tone) 10%, var(--ds-background)) !important;
+  border-left-color: var(--ds-tone) !important;
+  border-radius: var(--ds-radius-sm);
+}
+.ds-surface [data-ds-tone] svg {
+  color: var(--ds-tone) !important;
+}
+
+.ds-surface [data-ds-tone='info'] {
+  --ds-tone: var(--ds-info);
+}
+.ds-surface [data-ds-tone='success'] {
+  --ds-tone: var(--ds-success);
+}
+.ds-surface [data-ds-tone='warning'] {
+  --ds-tone: var(--ds-warning);
+}
+.ds-surface [data-ds-tone='danger'] {
+  --ds-tone: var(--ds-danger);
+}
+
+/* ── Tailwind typography rebinding ────────────────────────────────────────
+   The @tailwindcss/typography plugin hard-codes its palette into
+   --tw-prose-* variables. The legacy blog and comparison bodies use .prose,
+   and once DsSiteShell put them inside .ds-surface those greys stayed
+   Tailwind's defaults while the ground became the active theme's.
+
+   Prose typography tokens must track the active docs theme ground rather
+   than falling back to light-only Tailwind defaults on dark themes.
+   build never adds the .dark class.
+
+   Binding the variables to --ds-* roles fixes every prose element at once
+   and keeps working for any future theme, rather than patching colours per
+   component. */
+.ds-surface :where(.prose) {
+  --tw-prose-body: var(--ds-foreground);
+  --tw-prose-headings: var(--ds-foreground);
+  --tw-prose-lead: var(--ds-muted);
+  --tw-prose-links: var(--ds-foreground);
+  --tw-prose-bold: var(--ds-foreground);
+  --tw-prose-counters: var(--ds-muted);
+  --tw-prose-bullets: var(--ds-line);
+  --tw-prose-hr: var(--ds-line);
+  --tw-prose-quotes: var(--ds-foreground);
+  --tw-prose-quote-borders: var(--ds-line);
+  --tw-prose-captions: var(--ds-muted);
+  --tw-prose-code: var(--ds-foreground);
+  --tw-prose-pre-code: var(--ds-code-text);
+  --tw-prose-pre-bg: var(--ds-code-bg);
+  --tw-prose-th-borders: var(--ds-line);
+  --tw-prose-td-borders: var(--ds-line);
+  /* The invert set too: if a build ever does add .dark, it must not fall
+     back to Tailwind's greys behind our backs. */
+  --tw-prose-invert-body: var(--ds-foreground);
+  --tw-prose-invert-headings: var(--ds-foreground);
+  --tw-prose-invert-links: var(--ds-foreground);
+  --tw-prose-invert-bold: var(--ds-foreground);
+  --tw-prose-invert-counters: var(--ds-muted);
+  --tw-prose-invert-bullets: var(--ds-line);
+  --tw-prose-invert-hr: var(--ds-line);
+  --tw-prose-invert-quotes: var(--ds-foreground);
+  --tw-prose-invert-quote-borders: var(--ds-line);
+  --tw-prose-invert-captions: var(--ds-muted);
+  --tw-prose-invert-th-borders: var(--ds-line);
+  --tw-prose-invert-td-borders: var(--ds-line);
+}
+
+/* text-primary used as TEXT.
+
+   The bridge maps --primary to --ds-cta-fill, which is correct: it is a
+   BUTTON FILL, chosen so a white label on it clears 4.5. It was never
+   checked as text on the page ground, and the legacy bodies use
+   `text-primary` for eyebrows, TL;DR labels, and links; mapping `--primary`
+   to `--ds-accent` guarantees AA text contrast on dark and light surfaces.
+
+   --ds-accent is the token that IS verified as text in every theme (it
+   carries the eyebrow, one of accent's three sanctioned slots), so inside
+   a content surface that is what text-primary resolves to. Buttons keep
+   --primary and are unaffected: they set a background, not a colour. */
+.ds-surface .text-primary {
+  color: var(--ds-accent);
+}
+.ds-surface .border-primary {
+  border-color: var(--ds-accent);
+}
+
+/* .prose resets font-size to 1rem, which silently undid the surface's body
+   size: data-ds-surface="blog" sets 18px/1.75 on the container (00 §7 — the
+   one permitted size override) and .prose put it straight back to 16px.
+   Inheriting lets the surface win; the plugin sizes its children in em, so
+   the whole scale moves proportionally rather than needing per-element
+   overrides. */
+.ds-surface[data-ds-surface='blog'] :where(.prose) {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* ...and cap it at the measure. The legacy article container is
+   `xl:max-w-3xl` (768px) with `.prose max-w-none`, so the body ran to 768px
+   / 83 characters per line against the contract's 680 / ~73. The utility is
+   layered, so this unlayered rule wins without touching the markup. */
+.ds-surface[data-ds-surface='blog'] :where(.prose) {
+  max-width: var(--ds-measure);
+}

@@ -1,0 +1,1911 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   Design System — data surfaces
+
+   Source: DESIGN-SYSTEM-03-DATA-SURFACES.md
+   Components: components/ds/data/*.tsx   Doc: content/docs/data-surfaces.mdx
+
+   Three things live here and nowhere else:
+     1. the `data` surface and its 1280 measure (03 §2.2)
+     2. the categorical series ramp --ds-series-1..8 (03 §4)
+     3. the metric, data-table and chart primitives
+
+   A DATA table is not a PROSE table. ds-layout.css styles `.ds-article table`
+   for Markdown-authored tables (first cell flush left, block-scroll under
+   768px). Every rule below is scoped under .ds-data / .ds-chart at higher
+   specificity, and this file is imported after ds-layout.css, so the two
+   never fight; a prose table in a doc is untouched.
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* ── 1. The data surface (03 §2.2) ─────────────────────────────────────────
+   Belongs in ds-tokens.css / ds-layout.css with the other measures; declared
+   here until that file is next opened. 1280 is the CHOSEN mid-range of the
+   1232–1388px data containers.
+   A fifth surface, not an article widening (02 §2). No rail: DsShell
+   suppresses it structurally. */
+
+:root {
+  --ds-measure-data: 80rem; /* 1280 */
+}
+
+.ds-surface[data-ds-surface='data'] {
+  --ds-measure: var(--ds-measure-data);
+}
+/* ds-layout.css caps .ds-article at the 1088 hero measure. The data surface
+   is the one surface wider than that. */
+.ds-surface[data-ds-surface='data'] .ds-article {
+  max-width: var(--ds-measure-data);
+}
+/* `bleed` escapes to 1088 (02 §5), which on THIS surface is narrower than
+   the 1280 measure — measured: a bled chart 1088 above a 1280 table. Here
+   a bled figure simply takes the measure. */
+.ds-surface[data-ds-surface='data'] .ds-article > .ds-chart.ds-bleed-figure {
+  max-width: var(--ds-measure-data);
+}
+
+/* ── 2. Categorical series ramp (03 §4) ────────────────────────────────────
+   Its own family. NEVER derived from the semantic four, never used as text,
+   and only referenced inside figure.ds-chart. Eight hues in a FIXED order —
+   blue · gold · magenta · green · violet · orange · teal · red — the same
+   order in light and dark so an entity keeps its hue across modes.
+
+   How they were chosen (2026-09-17): OKLCH candidates per hue at several
+   lightness steps, filtered to ≥3.0:1 against EVERY ground (background,
+   surface, surface-strong, hover) of every theme in that mode, then the
+   order and steps searched to maximise the worst adjacent-pair separation
+   under simulated protan/deutan vision (dataviz validator, OKLab ΔE):
+     light  worst adjacent CVD ΔE 16.2 · normal 24.2 · all ≥3:1 (min 3.03)
+     dark   worst adjacent CVD ΔE 17.1 · normal 26.2 · all ≥3:1 (min 3.08)
+   Adjacent series never touch: a 2px gap in the ground separates stacked
+   and grouped marks, so the neighbour rule is met structurally as well.
+
+   Light set — verified on neutral, paper, mono, and console. Dark set — verified on neutral-dark, ink, and console-dark. */
+
+:root {
+  --ds-series-1: #0e76be; /* blue     worst 3.59 (paper hover) */
+  --ds-series-2: #846305; /* gold     worst 4.15 */
+  --ds-series-3: #bb56b0; /* magenta  worst 3.08 */
+  --ds-series-4: #3b8604; /* green    worst 3.40 */
+  --ds-series-5: #a95ec8; /* violet   worst 3.05 */
+  --ds-series-6: #7e3a06; /* orange   worst 6.27 */
+  --ds-series-7: #158e77; /* teal     worst 3.03 */
+  --ds-series-8: #902201; /* red      worst 6.47 */
+}
+
+/* Same selector list as the dark semantic block in ds-tokens.css, so the
+   ramp flips exactly where the semantic set does. */
+[data-ds-mode='dark'] .ds-surface,
+[data-ds-theme='ink'] .ds-surface,
+[data-ds-theme='press'] .ds-surface,
+[data-ds-theme='ink'].ds-surface,
+[data-ds-theme='press'].ds-surface,
+[data-ds-mode='dark'] [data-ds-root]:not([data-ds-mode='light']),
+[data-ds-root][data-ds-mode='dark'],
+[data-ds-root][data-ds-theme='press'],
+[data-ds-root][data-ds-theme='ink'] {
+  --ds-series-1: #3c6ed7; /* blue     worst 3.08 */
+  --ds-series-2: #9f8d0e; /* gold     worst 4.39 */
+  --ds-series-3: #c55fb9; /* magenta  worst 3.99 */
+  --ds-series-4: #568502; /* green    worst 3.32 */
+  --ds-series-5: #b274e4; /* violet   worst 4.55 */
+  --ds-series-6: #c65e0b; /* orange   worst 3.50 */
+  --ds-series-7: #1ba8b5; /* teal     worst 5.11 */
+  --ds-series-8: #d25030; /* red      worst 3.44 */
+}
+
+/* Nested light-under-dark restatement for neutral, mono, and themeless roots
+   (console uses its own bounded @scope block below). */
+[data-ds-mode='dark']
+  [data-ds-root][data-ds-mode='light']:is(
+    [data-ds-theme='neutral'],
+    [data-ds-theme='mono'],
+    :not([data-ds-theme])
+  ),
+[data-ds-mode='dark']
+  [data-ds-root][data-ds-mode='light']:is(
+    [data-ds-theme='neutral'],
+    [data-ds-theme='mono'],
+    :not([data-ds-theme])
+  )
+  .ds-surface {
+  --ds-series-1: #0e76be; /* blue     worst 3.59 (paper hover) */
+  --ds-series-2: #846305; /* gold     worst 4.15 */
+  --ds-series-3: #bb56b0; /* magenta  worst 3.08 */
+  --ds-series-4: #3b8604; /* green    worst 3.40 */
+  --ds-series-5: #a95ec8; /* violet   worst 3.05 */
+  --ds-series-6: #7e3a06; /* orange   worst 6.27 */
+  --ds-series-7: #158e77; /* teal     worst 3.03 */
+  --ds-series-8: #902201; /* red      worst 6.47 */
+}
+
+/* Console takes the series palette above for a light console root nested under a dark ancestor,
+   but only down to the next theme root: a nested root of any theme (and everything below it)
+   keeps its own values (opposite-mode nesting, PR #1032). Same weight as the rule above. */
+@scope ([data-ds-mode='dark'] [data-ds-root][data-ds-mode='light'][data-ds-theme='console']) to ([data-ds-theme]) {
+  :scope[data-ds-root][data-ds-mode='light'][data-ds-theme='console'],
+  :scope[data-ds-root][data-ds-mode='light'][data-ds-theme='console'] .ds-surface {
+    --ds-series-1: #0e76be;
+    --ds-series-2: #846305;
+    --ds-series-3: #bb56b0;
+    --ds-series-4: #3b8604;
+    --ds-series-5: #a95ec8;
+    --ds-series-6: #7e3a06;
+    --ds-series-7: #158e77;
+    --ds-series-8: #902201;
+  }
+}
+
+/* Slot → colour, resolved ONLY under .ds-chart. Slot 0 is "one series":
+   magnitude without hue, in --ds-dim (verified ≥3.0 on every ground). */
+.ds-chart [data-series='0'] {
+  --ds-series: var(--ds-dim);
+}
+.ds-chart [data-series='1'] {
+  --ds-series: var(--ds-series-1);
+}
+.ds-chart [data-series='2'] {
+  --ds-series: var(--ds-series-2);
+}
+.ds-chart [data-series='3'] {
+  --ds-series: var(--ds-series-3);
+}
+.ds-chart [data-series='4'] {
+  --ds-series: var(--ds-series-4);
+}
+.ds-chart [data-series='5'] {
+  --ds-series: var(--ds-series-5);
+}
+.ds-chart [data-series='6'] {
+  --ds-series: var(--ds-series-6);
+}
+.ds-chart [data-series='7'] {
+  --ds-series: var(--ds-series-7);
+}
+.ds-chart [data-series='8'] {
+  --ds-series: var(--ds-series-8);
+}
+
+/* ── 2b. Sequential + diverging ramps ──────────────────────────────────────
+   The categorical ramp above answers "which series". It cannot express
+   MAGNITUDE: reusing its hues to shade a cohort-retention grid, a calendar
+   heatmap or a send-time matrix would imply categories where there is only
+   ordered quantity. Two ramps fill that gap, own family from the categorical
+   one, never mixed with it in the same figure:
+
+     --ds-seq-1..6      ONE hue, six lightness steps, the step IS the value.
+     --ds-div-neg-3..pos-3 (+ --ds-div-mid)   two hues either side of a
+                        neutral baseline, for signed data (variance vs
+                        target, week-over-week change).
+
+   N=6 for the sequential ramp (2026-09-18): chosen by search (ramps/optimize.mjs
+   in the verification script), not picked by eye. Holding one hue (211°,
+   azure — the widest gap, 72°, between any two loaded hues: teal 175°
+   series-7, blue 247-258° series-1/--ds-info) and spacing steps evenly in
+   OKLCH L from 0.25 to 0.95:
+     N=5  worst adjacent ΔE  17.3 normal / 14.4 CVD  — resolution too coarse
+     N=6  worst adjacent ΔE  14.1 normal / 11.7 CVD  — CHOSEN
+     N=7  worst adjacent ΔE  11.4 normal /  9.0 CVD  — drops under the ~10
+          "clearly distinguishable" bar used below
+     N=8  worst adjacent ΔE   9.8 normal /  7.8 CVD  — visibly banding
+   Six bins is also enough resolution for the stated use cases (sextiles of
+   a retention curve, a 6-bucket send-time matrix) without asking one hue to
+   carry more steps than its lightness range can keep apart.
+
+   The diverging ramp uses three steps per arm (matching the sequential
+   ramp's per-side resolution) plus the neutral midpoint: blue (255°) for
+   negative, orange (45°) for positive — NOT red/green, the combination that
+   fails under deuteranopia. Chosen by search (ramps/div-optimize*.mjs):
+   worst adjacent ΔE 16.4 normal / 14.8 CVD (light), 16.1 normal / 13.0 CVD
+   (dark). At matched lightness the two arms stay separated even under
+   simulated dichromacy (worst pair, light L≈0.36: normal 18.3, protan 16.0,
+   deutan 17.0 — the closest any same-lightness neg/pos pair gets).
+
+   Method, matching the categorical ramp: OKLCH candidates generated in
+   Node (no color library in this worktree — sRGB<->linear<->OKLab is the
+   published Ottosson math, WCAG contrast is the 2.x relative-luminance
+   formula), gamut-clamped to the largest in-gamut chroma at each L via
+   bisection, then simulated for protanopia and deuteranopia with the
+   Machado/Oliveira/Fernandes (2009) linear-RGB matrices at severity 1.0.
+   "ΔE" is Euclidean distance in OKLab on the L×100,a×100,b×100 scale — the
+   same convention as the categorical ramp's comments (reproduced its 16.2
+   light / 17.1 dark worst-adjacent-CVD figures to within simulator
+   rounding as a calibration check before trusting this ramp's numbers).
+   Script + full verification table: ramps/ (scratch dir, not in the repo).
+
+   Text-on-ramp contract (small-text 4.5:1 floor, worst case across every
+   theme in the mode):
+     LIGHT  seq-1..3, --ds-div-neg-1/mid/pos-1  → dark label, var(--ds-foreground)
+            seq-4..6, --ds-div-pos-2/pos-3      → light label, literal #fff
+            --ds-div-neg-2                       → light label, literal #fff
+              (var(--ds-foreground) is only 4.47 here — under the floor by a
+              hair; --ds-div-pos-2's matching step clears it at 4.68. OKLCH L
+              is perceptually, not photometrically, uniform, so two steps at
+              the same L do not land at the same WCAG ratio — measured, not
+              assumed symmetric.)
+     DARK   seq-1..2, --ds-div-neg-1/mid/pos-1  → light label, var(--ds-foreground)
+            seq-3                                → light label, literal #fff
+              (var(--ds-foreground) is 4.20 on the ink theme specifically —
+              under the floor; #fff measures 5.11)
+            seq-4..6, --ds-div-neg-3/pos-3       → dark label, literal near-black
+              (e.g. a theme's own --ds-background; measured worst 6.18)
+            --ds-div-neg-2                       → light label; var(--ds-foreground)
+              clears the floor at 4.60 but by less margin than its pos-2
+              counterpart (4.77) — use literal #fff if the consuming
+              component wants one rule for both arms.
+   No step in either ramp is under 4.5 for BOTH label choices, so every step
+   can carry a number — but the label color is not free: use the table
+   above, not a single hard-coded choice for the whole ramp.
+
+   Non-text note: the lightest 2-3 sequential steps (and --ds-div-mid) fall
+   under the WCAG 1.4.11 graphical-object 3:1 floor against the palest
+   ground (paper hover) — e.g. seq-1 measures 1.02. This is intentional: a
+   near-zero cell is meant to recede toward the background, the same way an
+   empty day reads in a commit-activity heatmap. It is NOT sufficient on its
+   own, though — a consuming heatmap/grid component MUST give every cell a
+   visible border (the existing --ds-line hairline) so "this is a data
+   cell" is carried structurally, not by fill contrast alone. That
+   requirement belongs to the component, not this token file; flagged here
+   so it isn't lost. */
+
+:root {
+  /* Sequential — azure (H211), light-mode direction: more magnitude = darker. */
+  --ds-seq-1: #d3f6fd; /* see non-text note above */
+  --ds-seq-2: #4dd5ed; /* worst 1.30 (paper hover) */
+  --ds-seq-3: #3aa5b8; /* worst 2.16 (paper hover) */
+  --ds-seq-4: #277885; /* worst 3.80 (paper hover) */
+  --ds-seq-5: #164d57; /* worst 7.00 (paper hover) */
+  --ds-seq-6: #07262c; /* worst 11.82 (paper hover) */
+
+  /* Diverging — blue (H255) negative / orange (H45) positive, light-mode
+     direction: near-white neutral at baseline, both arms darken outward. */
+  --ds-div-neg-3: #103d71; /* worst 8.11 (paper hover) — extreme negative */
+  --ds-div-neg-2: #236abd; /* worst 4.04 */
+  --ds-div-neg-1: #5b9df1; /* worst 2.07 — mild negative, near baseline */
+  --ds-div-mid: #cfcec9; /* worst 1.17 — baseline / no signal */
+  --ds-div-pos-1: #ed7335; /* worst 2.20 — mild positive, near baseline */
+  --ds-div-pos-2: #a44e21; /* worst 4.24 */
+  --ds-div-pos-3: #612b0f; /* worst 8.40 (paper hover) — extreme positive */
+}
+
+/* Dark sequential & diverging ramps matching the dark semantic block above. */
+[data-ds-mode='dark'] .ds-surface,
+[data-ds-theme='ink'] .ds-surface,
+[data-ds-theme='press'] .ds-surface,
+[data-ds-theme='ink'].ds-surface,
+[data-ds-theme='press'].ds-surface,
+[data-ds-mode='dark'] [data-ds-root]:not([data-ds-mode='light']),
+[data-ds-root][data-ds-mode='dark'],
+[data-ds-root][data-ds-theme='press'],
+[data-ds-root][data-ds-theme='ink'] {
+  /* Sequential — dark-mode direction inverted: more magnitude = brighter. */
+  --ds-seq-1: #07262c; /* worst 1.00 (ink bg) — see non-text note above */
+  --ds-seq-2: #164d57; /* worst 1.56 */
+  --ds-seq-3: #277885; /* worst 2.87 */
+  --ds-seq-4: #3aa5b8; /* worst 5.07 */
+  --ds-seq-5: #4dd5ed; /* worst 8.42 */
+  --ds-seq-6: #d3f6fd; /* worst 12.83 */
+
+  /* Diverging — dark-mode direction: near-black neutral at baseline. */
+  --ds-div-neg-3: #559af0; /* worst 5.08 — extreme negative */
+  --ds-div-neg-2: #2268ba; /* worst 2.62 */
+  --ds-div-neg-1: #103d71; /* worst 1.35 — mild negative, near baseline */
+  --ds-div-mid: #171613; /* worst 1.01 — baseline / no signal */
+  --ds-div-pos-1: #612b0f; /* worst 1.30 — mild positive, near baseline */
+  --ds-div-pos-2: #a24d21; /* worst 2.53 */
+  --ds-div-pos-3: #e97134; /* worst 4.80 — extreme positive */
+}
+
+/* Nested light-under-dark restatement for sequential & diverging ramps. */
+[data-ds-mode='dark']
+  [data-ds-root][data-ds-mode='light']:is(
+    [data-ds-theme='neutral'],
+    [data-ds-theme='mono'],
+    :not([data-ds-theme])
+  ),
+[data-ds-mode='dark']
+  [data-ds-root][data-ds-mode='light']:is(
+    [data-ds-theme='neutral'],
+    [data-ds-theme='mono'],
+    :not([data-ds-theme])
+  )
+  .ds-surface {
+  --ds-seq-1: #d3f6fd; /* see non-text note above */
+  --ds-seq-2: #4dd5ed; /* worst 1.30 (paper hover) */
+  --ds-seq-3: #3aa5b8; /* worst 2.16 (paper hover) */
+  --ds-seq-4: #277885; /* worst 3.80 (paper hover) */
+  --ds-seq-5: #164d57; /* worst 7.00 (paper hover) */
+  --ds-seq-6: #07262c; /* worst 11.82 (paper hover) */
+
+  --ds-div-neg-3: #103d71; /* worst 8.11 (paper hover) — extreme negative */
+  --ds-div-neg-2: #236abd; /* worst 4.04 */
+  --ds-div-neg-1: #5b9df1; /* worst 2.07 — mild negative, near baseline */
+  --ds-div-mid: #cfcec9; /* worst 1.17 — baseline / no signal */
+  --ds-div-pos-1: #ed7335; /* worst 2.20 — mild positive, near baseline */
+  --ds-div-pos-2: #a44e21; /* worst 4.24 */
+  --ds-div-pos-3: #612b0f; /* worst 8.40 (paper hover) — extreme positive */
+}
+
+/* Console takes the sequential/diverging ramps above for a light console root nested under a dark ancestor,
+   but only down to the next theme root: a nested root of any theme (and everything below it)
+   keeps its own values (opposite-mode nesting, PR #1032). Same weight as the rule above. */
+@scope ([data-ds-mode='dark'] [data-ds-root][data-ds-mode='light'][data-ds-theme='console']) to ([data-ds-theme]) {
+  :scope[data-ds-root][data-ds-mode='light'][data-ds-theme='console'],
+  :scope[data-ds-root][data-ds-mode='light'][data-ds-theme='console'] .ds-surface {
+    --ds-seq-1: #d3f6fd;
+    --ds-seq-2: #4dd5ed;
+    --ds-seq-3: #3aa5b8;
+    --ds-seq-4: #277885;
+    --ds-seq-5: #164d57;
+    --ds-seq-6: #07262c;
+    --ds-div-neg-3: #103d71;
+    --ds-div-neg-2: #236abd;
+    --ds-div-neg-1: #5b9df1;
+    --ds-div-mid: #cfcec9;
+    --ds-div-pos-1: #ed7335;
+    --ds-div-pos-2: #a44e21;
+    --ds-div-pos-3: #612b0f;
+  }
+}
+
+/* ── Shared ────────────────────────────────────────────────────────────── */
+
+/* Figures: mono, tabular, one width per digit. Columns and axis ticks only;
+   a KPI value keeps proportional figures (see .ds-metric__value). */
+.ds-num {
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.ds-data-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Delta — the one place tone encodes direction (03 §4). Sign + glyph + word
+   travel with it, so colour is never the sole carrier. The semantic tokens
+   are verified ≥4.5 as text on every ground in every theme. */
+.ds-delta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25em;
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ds-muted);
+}
+.ds-delta[data-ds-delta='good'] {
+  color: var(--ds-delta-up, var(--ds-success));
+}
+.ds-delta[data-ds-delta='bad'] {
+  color: var(--ds-delta-down, var(--ds-danger));
+}
+.ds-delta__glyph {
+  font-family: var(--ds-font-sans);
+}
+
+/* ── DsKpiTile ──────────────────────────────────────────────────────────
+   Shell-tightening R2: a sans sentence-case label with an ⓘ, one value, the
+   delta on its own line (DsDelta, triangles), an optional 2-line caption, an
+   optional fixed-height viz, a one-line footer pinned to the bottom. The grid
+   that holds the tiles is the page's; its default `align-items: stretch`
+   makes every tile in a row the same height, and the footer's
+   `margin-top: auto` puts every footer on the same line. Tokens only. */
+.ds-kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-bottom: 0.75rem;
+  border: 1px solid var(--ds-line-soft);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface);
+  color: inherit;
+}
+/* The whole tile follows the link (stretched link, below), so it tints as a
+   whole, except while the pointer is on the ⓘ or an interactive detail. */
+/* Never nest :has() inside :has() (invalid; the browser drops the whole rule). */
+.ds-kpi[data-link]:hover:not(:has(.ds-kpi__info:hover)):not(
+    :has(
+      .ds-kpi__detail a:hover,
+      .ds-kpi__detail button:hover,
+      .ds-kpi__foot a:hover,
+      .ds-kpi__foot button:hover
+    )
+  ) {
+  background: var(--ds-hover);
+}
+.ds-kpi__body {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  min-width: 0;
+  padding: 0.75rem 0.875rem 0;
+  border-radius: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+/* Stretched link, LINKED tiles only: the body anchor's ::after covers the
+   whole tile, so plain insight/footer text and the gaps follow the tile link.
+   An unlinked tile gets no overlay (text selects, controls work). The ⓘ and
+   any control inside the detail/footer win: pointer-events fall through plain
+   text but are restored on controls (no :has() needed, so it holds in every
+   engine; :has() is used only for the cosmetic hover below). */
+.ds-kpi[data-link] .ds-kpi__body::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+/* The focus ring outlines the whole clickable tile (the stretched area). */
+.ds-kpi[data-link] .ds-kpi__body:focus-visible {
+  outline: none;
+}
+.ds-kpi[data-link] .ds-kpi__body:focus-visible::after {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: -2px;
+}
+/* Raised above the stretched link; pointer-events (below) lets plain text through. */
+:is(.ds-kpi__detail, .ds-kpi__foot) {
+  position: relative;
+  z-index: 1;
+}
+.ds-kpi[data-link] :is(.ds-kpi__detail, .ds-kpi__foot) {
+  pointer-events: none;
+}
+.ds-kpi[data-link] .ds-kpi__detail :is(a, button, summary, input, select),
+.ds-kpi[data-link] .ds-kpi__foot :is(a, button) {
+  pointer-events: auto;
+}
+.ds-kpi__label {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-caption-size);
+  font-weight: 500;
+  color: var(--ds-muted);
+}
+.ds-kpi__label[data-has-info] {
+  padding-right: 1.5rem; /* the ⓘ sits top-right */
+}
+.ds-kpi__value {
+  min-width: 0;
+  font-family: var(--ds-font-sans);
+  font-size: 1.375rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-foreground);
+  /* A long value (a not-set-up sentence) wraps inside the tile. */
+  overflow-wrap: anywhere;
+}
+.ds-kpi__val-caption {
+  font-size: var(--ds-caption-size);
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--ds-muted);
+}
+.ds-kpi__delta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--ds-space-2);
+  font-size: var(--ds-caption-size);
+}
+/* Inside the tile the figure is sans (mono is for ids and
+   code), tabular so columns of tiles align. Scoped to the tile so
+   DsMetric, DsDataTable, and standalone .ds-delta keep their mono. */
+.ds-kpi .ds-delta {
+  font-family: var(--ds-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.ds-kpi__vs,
+.ds-kpi__delta-note {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-caption-size);
+  color: var(--ds-muted);
+}
+.ds-kpi__caption {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-caption-size);
+  line-height: 1.4;
+  color: var(--ds-muted);
+  /* At most two lines; the full definition lives behind the ⓘ. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.ds-kpi__viz {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 2rem; /* fixed, so tiles with and without a viz line up */
+  min-width: 0;
+}
+.ds-kpi__detail {
+  padding: var(--ds-space-2) 0.875rem 0;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-caption-size);
+  line-height: 1.4;
+  color: var(--ds-muted);
+}
+.ds-kpi__unavailable {
+  color: var(--ds-muted);
+  font-size: var(--ds-body-sm-size);
+}
+.ds-kpi__stale {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  color: var(--ds-warning); /* a caution, not a failure */
+  font-size: var(--ds-caption-size);
+}
+.ds-kpi__stale > svg {
+  flex: none;
+}
+/* Stale = last good data: the body is muted (the note carries the warning). */
+.ds-kpi[data-state='stale'] .ds-kpi__value {
+  color: var(--ds-muted);
+}
+.ds-kpi__foot {
+  margin-top: auto;
+  padding: var(--ds-space-1) 0.875rem 0;
+  min-width: 0;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-caption-size);
+  color: var(--ds-dim);
+}
+.ds-kpi__info-p {
+  margin: 0 0 var(--ds-space-2);
+}
+.ds-kpi__info-prov {
+  color: var(--ds-muted);
+}
+.ds-kpi__basis {
+  color: var(--ds-muted);
+}
+
+/* The ⓘ: a native disclosure, a SIBLING of the (possibly link) body. The
+   popover spans the tile so it never runs off a narrow viewport. */
+.ds-kpi__info-btn {
+  z-index: 1;
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--ds-radius-sm);
+  color: var(--ds-muted);
+  cursor: pointer;
+  list-style: none;
+}
+.ds-kpi__info-btn::-webkit-details-marker {
+  display: none;
+}
+.ds-kpi__info-btn:hover {
+  color: var(--ds-foreground);
+}
+.ds-kpi__info-btn:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 1px;
+}
+.ds-kpi__info-pop {
+  position: absolute;
+  top: 2.25rem;
+  right: 0;
+  left: 0;
+  z-index: 20;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-caption-size);
+  line-height: 1.45;
+  color: var(--ds-foreground);
+}
+
+.ds-kpi__skel {
+  border-radius: var(--ds-radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--ds-surface-strong) 25%,
+    var(--ds-hover) 37%,
+    var(--ds-surface-strong) 63%
+  );
+  background-size: 400% 100%;
+  animation: ds-kpi-skel 1.4s ease infinite;
+}
+.ds-kpi__skel--label {
+  height: 0.75rem;
+  width: 60%;
+}
+.ds-kpi__skel--value {
+  height: 1.75rem;
+  width: 80%;
+}
+.ds-kpi__skel--viz {
+  height: 1.375rem;
+  width: 100%;
+}
+@keyframes ds-kpi-skel {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-kpi__skel {
+    animation: none;
+  }
+}
+
+/* Print: show everything (no clamps), the ⓘ content inline, no ⓘ button. */
+@media print {
+  .ds-kpi__caption {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+    overflow: visible;
+  }
+  .ds-kpi__info-btn {
+    display: none;
+  }
+  .ds-kpi__info > .ds-kpi__info-pop {
+    display: block;
+  }
+  .ds-kpi__info::details-content {
+    content-visibility: visible;
+    display: block;
+  }
+  .ds-kpi__info-pop {
+    position: static;
+    margin: var(--ds-space-2) 0.875rem 0;
+    border: 0;
+    padding: 0;
+  }
+}
+
+/* ── 3a. Metrics ───────────────────────────────────────────────────────── */
+
+.ds-metrics {
+  list-style: none;
+  margin: 0 0 var(--ds-space-10);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--ds-space-4);
+  container-type: inline-size;
+}
+.ds-metrics > li {
+  min-width: 0;
+}
+
+.ds-metric {
+  padding: var(--ds-space-4) 0;
+  border-top: 1px solid var(--ds-line);
+  min-width: 0;
+}
+.ds-metric__label {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-meta-lh);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-muted);
+}
+.ds-metric__row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  margin-top: var(--ds-space-2);
+}
+.ds-metric__value {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-h1-size);
+  line-height: 1;
+  letter-spacing: var(--ds-h1-tracking);
+  font-weight: 600;
+  font-variant-numeric: proportional-nums;
+  color: var(--ds-foreground);
+  min-width: 0;
+  white-space: nowrap; /* a number never breaks; the sparkline wraps under it instead */
+}
+.ds-metric__trend {
+  flex: none;
+  color: var(--ds-muted);
+}
+.ds-metric__delta {
+  margin-top: var(--ds-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-meta-lh);
+}
+.ds-metric__period,
+.ds-metric__note {
+  color: var(--ds-muted);
+  font-size: var(--ds-caption-size);
+  line-height: var(--ds-caption-lh);
+}
+.ds-metric__note {
+  margin-top: var(--ds-space-1);
+}
+
+/* Four tiles in a 704px tablet track are 164px each: 40px figures wrapped
+   mid-number (measured "$4 / 36. / 1K"). Step down to 28 below 768. */
+@container (max-width: 767px) {
+  .ds-metric__value {
+    font-size: var(--ds-h2-size);
+  }
+  .ds-metric__row {
+    flex-wrap: wrap;
+  }
+  .ds-metric__trend {
+    width: 4rem;
+  }
+}
+
+/* Sparkline: --ds-muted stroke (≥4.5 everywhere, so ≥3 as a mark), end dot
+   ringed in the ground so it stays legible over the line. */
+.ds-sparkline {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.ds-sparkline__line {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ds-sparkline__end {
+  fill: currentColor;
+  stroke: var(--ds-background);
+  stroke-width: 2;
+}
+
+/* ── 3b. Data table ────────────────────────────────────────────────────── */
+
+.ds-data {
+  container-type: inline-size;
+  container-name: ds-data;
+  margin: var(--ds-space-6) 0 var(--ds-space-10);
+  min-width: 0;
+}
+
+/* Mobile sort control: present in the DOM always (it is the flip's sort),
+   visible only when the flip is. */
+.ds-data__controls {
+  display: none;
+  margin-bottom: var(--ds-space-3);
+}
+.ds-data__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-body-sm-size);
+  color: var(--ds-muted);
+}
+.ds-data__sort select {
+  font: inherit;
+  color: var(--ds-foreground);
+  background: var(--ds-fill, var(--ds-surface));
+  border: 1px solid var(--ds-line-strong);
+  border-radius: var(--ds-radius-sm);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  min-height: 2.75rem; /* 44 touch floor */
+}
+.ds-data__hint {
+  display: none;
+  margin-bottom: var(--ds-space-2);
+}
+
+.ds-data__scroller {
+  min-width: 0;
+  /* Safety net only: the flip and the priorities are meant to make a
+     table FIT. If one still cannot, the wrapper scrolls — never the page. */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.ds-data .ds-data-table {
+  display: table; /* ds-layout.css blockifies .ds-article table under 768px; a data table is not a prose table */
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+  table-layout: auto;
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+}
+.ds-data .ds-data-table thead {
+  display: table-header-group;
+}
+.ds-data .ds-data-table tbody {
+  display: table-row-group;
+}
+.ds-data .ds-data-table tr {
+  display: table-row;
+}
+
+.ds-data .ds-data-table__caption {
+  caption-side: top;
+  text-align: left;
+  padding: 0 0 var(--ds-space-3);
+  font-size: var(--ds-body-size);
+  line-height: var(--ds-body-lh);
+  color: var(--ds-foreground);
+}
+.ds-data .ds-data-table__title {
+  font-weight: 600;
+}
+.ds-data .ds-data-table__summary {
+  color: var(--ds-muted);
+}
+
+.ds-data .ds-data-table :is(th, td) {
+  text-align: left;
+  vertical-align: middle;
+  padding: var(--ds-space-3) var(--ds-space-4);
+  height: 3rem; /* row 48 — CHOSEN between pi's 34 and Vercel's 64 */
+  border-bottom: 1px solid var(--ds-line-soft);
+  white-space: nowrap;
+  overflow-wrap: normal;
+  display: table-cell;
+  min-width: 0; /* ds-layout's mobile prose rule sets td { min-width: 12rem } — measured 1880px wide here */
+}
+.ds-data .ds-data-table :is(th, td):first-child {
+  padding-left: 0;
+}
+.ds-data .ds-data-table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+/* Header row: eyebrow mono uppercase, sticky under the site
+   header. --ds-header-h rather than --ds-sticky-offset because that token
+   assumes the tab row, which neither data page renders. */
+.ds-data .ds-data-table thead th {
+  position: sticky;
+  top: var(--ds-header-h);
+  z-index: 1;
+  background: var(--ds-background);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-eyebrow-size);
+  line-height: var(--ds-eyebrow-lh);
+  letter-spacing: var(--ds-eyebrow-tracking);
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--ds-muted);
+  border-bottom: 1px solid var(--ds-line);
+  height: auto;
+  padding-block: var(--ds-space-2);
+  /* Headers may wrap; a two-line "Share of revenue" beats an 812px table. */
+  white-space: normal;
+  vertical-align: bottom;
+}
+/* A non-sortable header gets the same box as the sort button so its
+   baseline matches its neighbours. */
+.ds-data .ds-data-table__label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+}
+.ds-data .ds-data-table thead th[data-active='true'] {
+  color: var(--ds-foreground);
+}
+
+.ds-data .ds-data-table tbody th[scope='row'] {
+  /* ds-layout's `.ds-article th` (mono, uppercase, tracked) is the COLUMN
+     header treatment; a row header is an entity name and reads as body. */
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 500;
+  color: var(--ds-foreground);
+}
+.ds-data .ds-data-table__link {
+  color: var(--ds-link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+.ds-data .ds-data-table tbody tr:last-child :is(th, td) {
+  border-bottom: 1px solid var(--ds-line);
+}
+
+/* Figures right; labels left. */
+.ds-data
+  .ds-data-table
+  :is(th, td):is(
+    [data-kind='number'],
+    [data-kind='money'],
+    [data-kind='percent'],
+    [data-kind='ratio'],
+    [data-kind='delta'],
+    [data-kind='rank'],
+    [data-kind='bar']
+  ) {
+  text-align: right;
+}
+.ds-data
+  .ds-data-table
+  thead
+  th:is(
+    [data-kind='number'],
+    [data-kind='money'],
+    [data-kind='percent'],
+    [data-kind='ratio'],
+    [data-kind='delta'],
+    [data-kind='rank'],
+    [data-kind='bar']
+  )
+  .ds-data-table__sort {
+  justify-content: flex-end;
+}
+
+/* Sort button: fills the header cell, inherits the eyebrow type, flips its
+   glyph. Focus ring comes from the global :focus-visible rule. */
+.ds-data .ds-data-table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: var(--ds-radius-sm);
+  min-height: 1.75rem;
+}
+.ds-data .ds-data-table__sort:hover {
+  color: var(--ds-foreground);
+}
+.ds-data .ds-data-table__glyph {
+  font-family: var(--ds-font-sans);
+  letter-spacing: 0;
+  opacity: 0.7;
+}
+.ds-data .ds-data-table thead th[data-active='true'] .ds-data-table__glyph {
+  opacity: 1;
+}
+
+.ds-data .ds-data-table__bool[data-value='false'] {
+  color: var(--ds-dim);
+}
+
+/* Bar cell: single-series magnitude, no hue. Track is --ds-line-soft, fill
+   is --ds-dim (≥3.0 on every ground), number beside it. */
+.ds-cellbar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  justify-content: flex-end;
+  width: 100%;
+  min-width: 6rem;
+}
+.ds-cellbar__track {
+  flex: 1 1 4rem;
+  height: 0.5rem;
+  background: var(--ds-line-soft);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.ds-cellbar__fill {
+  display: block;
+  height: 100%;
+  background: var(--ds-dim);
+}
+.ds-cellbar .ds-num {
+  flex: none;
+  min-width: 3.5em;
+  text-align: right;
+}
+
+.ds-data__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ds-space-2);
+  margin-top: var(--ds-space-3);
+}
+.ds-data__more {
+  margin-left: auto;
+  font: inherit;
+  color: var(--ds-foreground);
+  background: var(--ds-surface-strong);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-sm);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  cursor: pointer;
+}
+
+/* Priority (03 §2.2), by CONTAINER width. Below 960 the cell padding also
+   tightens from 16 to 8 so seven columns fit a 704px tablet track. */
+@container ds-data (max-width: 959px) {
+  .ds-data .ds-data-table [data-priority='3'] {
+    display: none;
+  }
+  .ds-data .ds-data-table :is(th, td) {
+    padding-inline: var(--ds-space-2);
+  }
+  .ds-cellbar {
+    min-width: 5rem;
+  }
+  .ds-cellbar__track {
+    flex-basis: 2.5rem;
+  }
+}
+@container ds-data (max-width: 599px) {
+  .ds-data .ds-data-table [data-priority='2'] {
+    display: none;
+  }
+}
+
+/* ── Phone strategy: CARD FLIP (03 §3) ───────────────────────────────────
+   Below 560px of container each row is a card: the row header is the card
+   title, every priority-1/2 cell shows its label above its value, priority
+   3 is dropped, and the sort control appears above. Explicit ARIA roles on
+   the elements keep the table semantics that display:grid would strip. */
+@container ds-data (max-width: 559px) {
+  .ds-data[data-ds-overflow='flip'] .ds-data__controls {
+    display: block;
+  }
+  .ds-data[data-ds-overflow='flip'] .ds-data-table,
+  .ds-data[data-ds-overflow='flip'] .ds-data-table tbody,
+  .ds-data[data-ds-overflow='flip'] .ds-data-table tbody tr,
+  .ds-data[data-ds-overflow='flip'] .ds-data-table__caption {
+    display: block;
+  }
+  /* display:block first: overflow/clip do not apply to a table-header-group,
+     so without it the sticky header cells kept their width and pushed the
+     PAGE 83px wide at 390 (measured). */
+  .ds-data[data-ds-overflow='flip'] .ds-data-table thead,
+  .ds-data[data-ds-overflow='flip'] .ds-data-table thead tr,
+  .ds-data[data-ds-overflow='flip'] .ds-data-table thead th {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+  }
+  .ds-data[data-ds-overflow='flip'] .ds-data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .ds-data[data-ds-overflow='flip'] .ds-data-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ds-space-3) var(--ds-space-4);
+    padding: var(--ds-space-4) 0;
+    border-bottom: 1px solid var(--ds-line);
+  }
+  .ds-data[data-ds-overflow='flip'] .ds-data-table [data-priority='2'] {
+    display: block;
+  }
+  .ds-data[data-ds-overflow='flip'] .ds-data-table tbody :is(th, td) {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .ds-data[data-ds-overflow='flip'] .ds-data-table tbody th[scope='row'] {
+    grid-column: 1 / -1;
+    font-size: var(--ds-body-size);
+    font-weight: 600;
+  }
+  .ds-data[data-ds-overflow='flip'] .ds-data-table tbody td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: var(--ds-space-1);
+    font-family: var(--ds-font-mono);
+    font-size: var(--ds-eyebrow-size);
+    line-height: var(--ds-eyebrow-lh);
+    letter-spacing: var(--ds-eyebrow-tracking);
+    text-transform: uppercase;
+    color: var(--ds-muted);
+  }
+  /* Priority 3 is detail-only: the general hide above loses to the flip's
+     display:block at higher specificity, so it is restated here. */
+  .ds-data[data-ds-overflow='flip'] .ds-data-table tbody [data-priority='3'] {
+    display: none;
+  }
+  .ds-data[data-ds-overflow='flip'] .ds-cellbar {
+    justify-content: flex-start;
+    min-width: 0;
+  }
+  .ds-data[data-ds-overflow='flip'] .ds-cellbar .ds-num {
+    text-align: left;
+  }
+}
+
+/* ── Opt-in labelled scroller with frozen first column ─────────────────── */
+.ds-data[data-ds-overflow='scroll'] .ds-data__scroller {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.ds-data[data-ds-overflow='scroll'] .ds-data-table :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--ds-background);
+  padding-right: var(--ds-space-4);
+  box-shadow: 1px 0 0 var(--ds-line-soft);
+}
+.ds-data[data-ds-overflow='scroll'] .ds-data-table thead th:first-child {
+  z-index: 3;
+}
+.ds-data[data-ds-overflow='scroll'] .ds-data-table thead th {
+  position: sticky;
+  top: auto;
+}
+.ds-data[data-ds-overflow='scroll'] .ds-data-table [data-priority] {
+  display: table-cell;
+}
+@container ds-data (max-width: 959px) {
+  .ds-data[data-ds-overflow='scroll'] .ds-data__hint {
+    display: block;
+  }
+}
+
+/* ── 3c. Charts ────────────────────────────────────────────────────────── */
+
+.ds-chart {
+  margin: var(--ds-space-6) 0 var(--ds-space-10);
+  min-width: 0;
+  /* The bar and line layouts query THIS width, not the viewport's. */
+  container-type: inline-size;
+  container-name: ds-chart;
+}
+.ds-chart__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ds-space-2) var(--ds-space-4);
+  padding-bottom: var(--ds-space-3);
+  border-bottom: 1px solid var(--ds-line);
+  margin-bottom: var(--ds-space-4);
+}
+.ds-chart__title {
+  font-weight: 600;
+  font-size: var(--ds-body-size);
+  line-height: var(--ds-body-lh);
+  color: var(--ds-foreground);
+}
+.ds-chart__legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2) var(--ds-space-4);
+  font-size: var(--ds-body-sm-size);
+  color: var(--ds-foreground); /* legend text is text, never the series colour */
+}
+.ds-chart__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.ds-chart__swatch,
+.ds-ramp__swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  background: var(--ds-series);
+  flex: none;
+}
+.ds-chart__caption {
+  margin-top: var(--ds-space-3);
+  font-size: var(--ds-caption-size);
+  line-height: var(--ds-caption-lh);
+  color: var(--ds-muted);
+}
+.ds-chart__table {
+  margin-top: var(--ds-space-3);
+}
+.ds-chart__table > summary {
+  cursor: pointer;
+  font-size: var(--ds-body-sm-size);
+  color: var(--ds-muted);
+  padding: var(--ds-space-2) 0;
+}
+.ds-chart__table > summary:hover {
+  color: var(--ds-foreground);
+}
+
+/* The accessible table behind a chart, and the policy/ramp tables. Scoped
+   at (0,2,1)+ so ds-layout's prose-table rules never apply. */
+.ds-chart .ds-chart-table,
+.ds-article .ds-chart-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: var(--ds-space-2) 0 0;
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+  table-layout: auto;
+}
+/* :not(.sr-only): every `.ds-chart-table` now
+   keeps a real in-table `<caption class="sr-only">` for its accessible
+   name (DsScrollRegion's `caption` prop renders the VISIBLE copy outside
+   the table, in `.ds-scroll-frame__caption`) — this rule's `padding-bottom`
+   would otherwise win by specificity over Tailwind sr-only's `padding: 0`,
+   growing the caption's own layout box by `--ds-space-2` and defeating the
+   1px clip box sr-only depends on. This rule stays as visible styling for
+   any `.ds-chart-table` that keeps a real, VISIBLE in-table `<caption>` of
+   its own. */
+.ds-chart .ds-chart-table caption:not(.sr-only),
+.ds-article .ds-chart-table caption:not(.sr-only) {
+  caption-side: top;
+  text-align: left;
+  padding-bottom: var(--ds-space-2);
+  color: var(--ds-muted);
+  font-size: var(--ds-caption-size);
+}
+.ds-chart .ds-chart-table :is(th, td),
+.ds-article .ds-chart-table :is(th, td) {
+  text-align: left;
+  vertical-align: middle;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border-bottom: 1px solid var(--ds-line-soft);
+  white-space: nowrap;
+}
+.ds-chart .ds-chart-table :is(th, td):first-child,
+.ds-article .ds-chart-table :is(th, td):first-child {
+  padding-left: 0;
+}
+.ds-chart .ds-chart-table :is(th, td):last-child,
+.ds-article .ds-chart-table :is(th, td):last-child {
+  padding-right: 0;
+}
+.ds-chart .ds-chart-table thead th,
+.ds-article .ds-chart-table thead th {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-eyebrow-size);
+  line-height: var(--ds-eyebrow-lh);
+  letter-spacing: var(--ds-eyebrow-tracking);
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--ds-muted);
+  border-bottom: 1px solid var(--ds-line);
+}
+.ds-chart .ds-chart-table tbody th[scope='row'],
+.ds-article .ds-chart-table tbody th[scope='row'] {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 500;
+  color: var(--ds-foreground);
+}
+.ds-chart .ds-chart-table [data-numeric='true'],
+.ds-article .ds-chart-table [data-numeric='true'] {
+  text-align: right;
+}
+/* A chart's table can be wider than a phone; it scrolls inside its own
+   wrapper, never the page. This is the one sanctioned scroller (02 §5).
+   DsNumberPolicy's table used to be scoped in here too (`display: block;
+   overflow-x: auto` on the `<table>` itself) — deleted (UX review
+   2026-09-27 #1, #13): a `<table>` can't carry `role="region"`, so axe
+   flagged it as an unfocusable inner scroller. It now renders inside
+   DsScrollRegion (components/ds/DsScrollRegion.tsx), a wrapping `<div>`
+   that owns the scroll and the tabindex/role/aria-label instead. The
+   region's own `.ds-scroll-region` class carries the scroll: DsNumberPolicy
+   passes no other class, and without it the policy table widened the page
+   at 320px while the region took a tab stop it could not scroll.
+   `.ds-chart__table:not(summary)` (i.e. the collapsed `<details>` itself)
+   used to be listed here too, as a second, independent overflow owner:
+   the collapsed branch
+   rendered `ChartTable` directly inside `<details>` with no
+   `DsScrollRegion`, so opening a wide collapsed chart made the `<details>`
+   the actual scroller, but only `.ds-scroll-region`/`--visible` get the
+   tabindex/role/aria-label reaction (useScrollRegion runs on that wrapper,
+   never on `<details>`). Fixed by wrapping the collapsed branch's
+   `ChartTable` in `DsScrollRegion` too (chart-core.tsx), which already
+   carries `.ds-scroll-region` — that `:not(summary)` selector was removed
+   from the list below entirely, rather than kept alongside it, so there is
+   exactly one scroll owner per chart table, never a nested pair. */
+.ds-scroll-region,
+.ds-chart__table--visible {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* UX review 2026-09-27 S3: DsScrollRegion also carries the shared
+   `.ds-scroll` edge-cue class (app/ds-layout.css), whose mask-image would
+   otherwise fade the global `*:focus-visible` ring (app/globals.css) drawn
+   near the masked edge. `.ds-table-wrap:focus-visible` (ds-layout.css) has
+   its own ring and cancels the mask the same way; this rule does the same
+   for `.ds-scroll-region` WITHOUT defining a second ring — it only cancels
+   the mask, so the existing global outline keeps doing the ring itself. */
+.ds-scroll-region:focus-visible {
+  mask-image: none;
+}
+
+/* Bars (ranking / grouped). Rank · label · track · values. */
+.ds-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(6rem, 11rem) minmax(0, 1fr) max-content;
+  column-gap: var(--ds-space-3);
+  row-gap: var(--ds-space-3);
+  align-items: center;
+}
+.ds-bars__row {
+  display: contents;
+}
+.ds-bars__rank {
+  color: var(--ds-muted);
+  font-size: var(--ds-body-sm-size);
+  text-align: right;
+}
+.ds-bars[data-series-count='1'] .ds-bars__row > :first-child:not(.ds-bars__rank) {
+  grid-column: 1 / 3;
+}
+.ds-bars__label {
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+  color: var(--ds-foreground);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ds-bars__label a {
+  color: var(--ds-link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ds-bars__svg {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: visible;
+}
+.ds-bars__bar {
+  fill: var(--ds-series);
+}
+.ds-bars__values {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  font-size: var(--ds-body-sm-size);
+  line-height: 0.875rem; /* one 12px bar + 2px gap per value */
+  color: var(--ds-foreground);
+}
+.ds-bars[data-series-count='1'] .ds-bars__values {
+  line-height: var(--ds-body-sm-lh);
+}
+
+/* The ranking row is a tight grid; when the rank column is absent the label
+   starts at column 1. Simpler than a second grid template. */
+.ds-bars .ds-bars__row > .ds-bars__label:first-child {
+  grid-column: 1 / 3;
+}
+
+@container ds-chart (max-width: 479px) {
+  .ds-bars {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+  }
+  .ds-bars__row {
+    display: contents;
+  }
+  .ds-bars__label {
+    grid-column: 1 / -1;
+  }
+  .ds-bars .ds-bars__row > .ds-bars__label:first-child {
+    grid-column: 1 / -1;
+  }
+  .ds-bars__rank {
+    grid-row: span 1;
+  }
+  .ds-bars__svg {
+    grid-column: 2 / 3;
+  }
+  .ds-bars__values {
+    grid-column: 3 / 4;
+  }
+}
+
+/* Line chart. Ticks (HTML) · plot (SVG, uniform scale) · end dots (HTML)
+   · x labels (HTML). */
+.ds-line {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: var(--ds-space-3);
+  /* room for the end dot, which overhangs the plot's right edge by half */
+  padding-right: 0.375rem;
+}
+.ds-line__ticks {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  font-size: var(--ds-eyebrow-size);
+  line-height: 1;
+  color: var(--ds-muted);
+  /* Tick text is centred on its gridline; pull the column up and down by
+     half a line so the first and last labels align with the plot edges. */
+  margin-block: -0.5em;
+}
+.ds-line__svg {
+  grid-column: 2;
+  grid-row: 1;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 640 / 220;
+  overflow: visible;
+}
+.ds-line__grid {
+  stroke: var(--ds-line);
+  stroke-width: 1;
+}
+.ds-line__path {
+  stroke: var(--ds-series);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ds-line__hit {
+  fill: transparent;
+}
+.ds-line__end {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  pointer-events: none;
+}
+.ds-line__dot {
+  position: absolute;
+  left: 100%;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--ds-series);
+  box-shadow: 0 0 0 2px var(--ds-background); /* the surface ring */
+}
+.ds-line__x {
+  grid-column: 2;
+  grid-row: 2;
+  position: relative;
+  height: 1.5rem;
+  margin-top: var(--ds-space-2);
+  font-size: var(--ds-eyebrow-size);
+  line-height: 1;
+  color: var(--ds-muted);
+}
+.ds-line__x-label {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.ds-line__x-label[data-edge='start'] {
+  left: 0;
+  transform: none;
+}
+
+/* ── DsLineChart overlays. Each renders only when its prop is set. ── */
+/* A dashed series (a previous period); the legend swatch shows the same dash. */
+.ds-line__path--dashed {
+  stroke-dasharray: 6 4;
+}
+.ds-chart__legend-item[data-dashed='true'] .ds-chart__swatch {
+  background: repeating-linear-gradient(90deg, var(--ds-series) 0 4px, transparent 4px 7px);
+}
+/* The provisional band: a token tint behind the lines, labelled in text (never tint alone). */
+.ds-line__provisional {
+  fill: var(--ds-surface-strong);
+}
+.ds-line__provisional-label {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  justify-self: end;
+  padding: 0 var(--ds-space-1);
+  font-size: var(--ds-eyebrow-size);
+  line-height: 1.4;
+  color: var(--ds-muted);
+  /* A chip, so a line crossing the label never hurts legibility. */
+  background: var(--ds-surface-strong);
+  border-radius: var(--ds-radius-sm);
+  pointer-events: none;
+}
+/* Numbered annotation markers on the plot's baseline; the numbered list below carries the text. */
+.ds-line__markers {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  pointer-events: none;
+}
+.ds-line__marker {
+  position: absolute;
+  bottom: 0;
+  transform: translate(-50%, 50%);
+  min-width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-eyebrow-size);
+  line-height: 1;
+  color: var(--ds-foreground);
+  background: var(--ds-background);
+  box-shadow: 0 0 0 1px var(--ds-line);
+}
+.ds-chart__notes {
+  /* The numbers ARE the link to the markers: restore them under the list-style reset. */
+  list-style-type: decimal;
+  margin: var(--ds-space-2) 0 0;
+  padding-left: var(--ds-space-4);
+  font-size: var(--ds-caption-size);
+  color: var(--ds-muted);
+}
+.ds-line__marker[data-edge='start'] {
+  left: 0;
+  transform: translate(0, 50%);
+}
+.ds-line__marker[data-edge='end'] {
+  right: 0;
+  transform: translate(0, 50%);
+}
+.ds-chart__notes li + li {
+  margin-top: var(--ds-space-1);
+}
+.ds-line__x-label[data-edge='end'] {
+  right: 0;
+  transform: none;
+}
+
+@container ds-chart (max-width: 479px) {
+  .ds-line__svg {
+    aspect-ratio: 640 / 300;
+  }
+}
+
+/* Ramp specimen (docs). */
+.ds-ramp {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--ds-space-3) var(--ds-space-4);
+}
+.ds-ramp__item {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  font-size: var(--ds-body-sm-size);
+}
+.ds-ramp__item .ds-ramp__swatch {
+  width: 2rem;
+  height: 1.25rem;
+  border-radius: var(--ds-radius-sm);
+}
+.ds-ramp__hue {
+  color: var(--ds-muted);
+}
+
+/* ── Heatmap ────────────────────────────────────────────────────────────────
+   A matrix figure on the SEQUENTIAL ramp: cohort retention, a send-time
+   grid, a commit calendar. The step encodes magnitude, so this is the one
+   family that may consume --ds-seq-*; it must never mix with the
+   categorical --ds-series-* ramp in the same figure.
+
+   The ink per step is NOT a judgement call here. lib/ds-heatmap.ts owns it
+   as measured fact, and tests/lib/ds-heatmap-css-agreement.test.ts fails if
+   these rules and that function disagree. The reason it lives in CSS at all:
+   a theme resolves at build time but light/dark is a runtime `data-ds-mode`,
+   so one render has to be correct in both.                                  */
+
+.ds-heat {
+  display: grid;
+  gap: 2px;
+  grid-auto-rows: minmax(1.75rem, auto);
+}
+
+.ds-heat__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  padding: 0.25rem;
+}
+
+/* No reading. Not zero — zero is a measurement someone took. A cell with
+   no step recedes to the surface with a hairline, so an absent value reads
+   as absent rather than as the bottom of the ramp. */
+.ds-heat__cell:not([data-seq]) {
+  background: transparent;
+  border: 1px solid var(--ds-line);
+  color: var(--ds-dim);
+}
+
+.ds-heat__cell[data-seq='1'] {
+  background: var(--ds-seq-1);
+  color: var(--ds-foreground);
+}
+.ds-heat__cell[data-seq='2'] {
+  background: var(--ds-seq-2);
+  color: var(--ds-foreground);
+}
+.ds-heat__cell[data-seq='3'] {
+  background: var(--ds-seq-3);
+  color: var(--ds-foreground);
+}
+.ds-heat__cell[data-seq='4'] {
+  background: var(--ds-seq-4);
+  color: #fff;
+}
+.ds-heat__cell[data-seq='5'] {
+  background: var(--ds-seq-5);
+  color: #fff;
+}
+.ds-heat__cell[data-seq='6'] {
+  background: var(--ds-seq-6);
+  color: #fff;
+}
+
+/* Dark mode inverts the ramp: --ds-seq-1 is the DARKEST step in light and
+   the darkest again in dark, but 4..6 become light grounds, so their ink
+   flips to near-black. Step 3 is the measured exception — the theme
+   foreground reaches only 4.20 on `ink` while #fff measures 5.11. */
+[data-ds-mode='dark'] .ds-heat__cell[data-seq='3'] {
+  color: #fff;
+}
+[data-ds-mode='dark'] .ds-heat__cell[data-seq='4'] {
+  color: var(--ds-background);
+}
+[data-ds-mode='dark'] .ds-heat__cell[data-seq='5'] {
+  color: var(--ds-background);
+}
+[data-ds-mode='dark'] .ds-heat__cell[data-seq='6'] {
+  color: var(--ds-background);
+}
+
+/* Nested light-under-dark ink restatement for heat cells inside neutral, mono,
+   or themeless light roots beneath a dark ancestor. */
+[data-ds-mode='dark']
+  [data-ds-root][data-ds-mode='light']:is(
+    [data-ds-theme='neutral'],
+    [data-ds-theme='mono'],
+    :not([data-ds-theme])
+  )
+  .ds-heat__cell[data-seq='3'] {
+  color: var(--ds-foreground);
+}
+[data-ds-mode='dark']
+  [data-ds-root][data-ds-mode='light']:is(
+    [data-ds-theme='neutral'],
+    [data-ds-theme='mono'],
+    :not([data-ds-theme])
+  )
+  .ds-heat__cell[data-seq='4'],
+[data-ds-mode='dark']
+  [data-ds-root][data-ds-mode='light']:is(
+    [data-ds-theme='neutral'],
+    [data-ds-theme='mono'],
+    :not([data-ds-theme])
+  )
+  .ds-heat__cell[data-seq='5'],
+[data-ds-mode='dark']
+  [data-ds-root][data-ds-mode='light']:is(
+    [data-ds-theme='neutral'],
+    [data-ds-theme='mono'],
+    :not([data-ds-theme])
+  )
+  .ds-heat__cell[data-seq='6'] {
+  color: #fff;
+}
+
+/* Console takes the heat-cell ink above for a light console root nested under a dark ancestor,
+   but only down to the next theme root: a nested root of any theme (and everything below it)
+   keeps its own values (opposite-mode nesting, PR #1032). Same weight as the rule above. */
+@scope ([data-ds-mode='dark'] [data-ds-root][data-ds-mode='light'][data-ds-theme='console']) to ([data-ds-theme]) {
+  :scope[data-ds-root][data-ds-mode='light'][data-ds-theme='console'] .ds-heat__cell[data-seq='3'] {
+    color: var(--ds-foreground);
+  }
+  :scope[data-ds-root][data-ds-mode='light'][data-ds-theme='console'] .ds-heat__cell[data-seq='4'],
+  :scope[data-ds-root][data-ds-mode='light'][data-ds-theme='console'] .ds-heat__cell[data-seq='5'],
+  :scope[data-ds-root][data-ds-mode='light'][data-ds-theme='console'] .ds-heat__cell[data-seq='6'] {
+    color: #fff;
+  }
+}
+
+.ds-heat__rowlabel,
+.ds-heat__collabel {
+  color: var(--ds-dim);
+  font-size: 0.6875rem;
+  line-height: 1;
+}
+
+.ds-heat__collabel {
+  padding-bottom: 0.375rem;
+  text-align: center;
+}
+
+.ds-heat__rowlabel {
+  align-items: center;
+  display: flex;
+  padding-right: 0.5rem;
+  white-space: nowrap;
+}
+
+/* Cross-links between the analytics example's domain pages. These pages are
+   not in DS_TABS — the whole surface is sample data under /preview — so this
+   is the only way between them. */
+.ds-domain-nav {
+  margin-bottom: 1.5rem;
+}
+
+.ds-domain-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ds-domain-nav a,
+.ds-domain-nav [aria-current='page'] {
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.ds-domain-nav a {
+  color: var(--ds-dim);
+}
+
+.ds-domain-nav a:hover {
+  color: var(--ds-foreground);
+}
+
+.ds-domain-nav [aria-current='page'] {
+  color: var(--ds-foreground);
+  font-weight: 600;
+}
+
+/* ── DsShareBar ──────────────────────────────────────────────────────────────
+   A 100%-stacked share per row. Tone (status) > slot > position; slots 1–8 are
+   --ds-series-N (the shared [data-series] rules), 9 is the neutral slot and 0 the
+   folded "Other" (--ds-dim), as Analytics' MixBar paints them. No-data is hatched
+   on tokens and always labelled in text. */
+.ds-share {
+  display: grid;
+  gap: var(--ds-space-2);
+}
+.ds-share__row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 10rem) 1fr;
+  align-items: center;
+  gap: var(--ds-space-3);
+}
+.ds-share__label {
+  font-size: var(--ds-body-sm-size);
+  color: var(--ds-foreground);
+  overflow-wrap: anywhere;
+}
+.ds-share__track {
+  display: flex;
+  height: 1.25rem;
+  border-radius: var(--ds-radius-sm);
+  overflow: hidden;
+  background: var(--ds-line-soft);
+}
+.ds-share__seg {
+  min-width: 0;
+  background: var(--ds-series);
+}
+.ds-share__seg + .ds-share__seg {
+  box-shadow: inset 2px 0 0 var(--ds-background); /* a ground gap between segments */
+}
+/* Scoped to share bars: other charts clamp marks to slot 8. */
+.ds-chart--share [data-series='9'] {
+  --ds-series: var(--ds-muted);
+}
+.ds-share [data-tone='positive'],
+.ds-share__legend [data-tone='positive'] {
+  --ds-series: var(--ds-success);
+}
+.ds-share [data-tone='warning'],
+.ds-share__legend [data-tone='warning'] {
+  --ds-series: var(--ds-warning);
+}
+.ds-share [data-tone='danger'],
+.ds-share__legend [data-tone='danger'] {
+  --ds-series: var(--ds-danger);
+}
+.ds-share [data-tone='neutral'],
+.ds-share__legend [data-tone='neutral'] {
+  --ds-series: var(--ds-muted);
+}
+/* No data: a token hatch; its words sit on a solid chip, not on the stripes. */
+.ds-share__seg--nodata {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--ds-space-1);
+  overflow: hidden;
+  white-space: nowrap;
+  background: repeating-linear-gradient(45deg, var(--ds-line) 0 2px, var(--ds-line-soft) 2px 6px);
+}
+.ds-share__chip {
+  padding: 0 var(--ds-space-1);
+  border-radius: var(--ds-radius-sm);
+  font-size: var(--ds-eyebrow-size);
+  line-height: 1.4;
+  color: var(--ds-muted);
+  background: var(--ds-surface);
+}
+.ds-share__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-1) var(--ds-space-3);
+  margin: var(--ds-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ds-caption-size);
+  color: var(--ds-muted);
+}
+.ds-share__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+}
+.ds-share__swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  background: var(--ds-series);
+}
+.ds-share__swatch--nodata {
+  background: repeating-linear-gradient(45deg, var(--ds-line) 0 2px, var(--ds-line-soft) 2px 4px);
+}
+@media (max-width: 40rem) {
+  .ds-share__row {
+    grid-template-columns: 1fr;
+    gap: var(--ds-space-1);
+  }
+}

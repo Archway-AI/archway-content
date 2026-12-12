@@ -1,0 +1,76 @@
+{
+  "name": "@archwayai/cms-mcp",
+  "version": "1.0.0",
+  "description": "Agent-first, zero-third-party-dependency Model Context Protocol (MCP) JSON-RPC 2.0 stdio server and CLI for Archway Content (@archwayai/cms-core + @archwayai/mdx-blocks) with read-only inspection, lint/block tooling, and draft-only two-key Decision Card write gates.",
+  "keywords": [
+    "archway",
+    "cms",
+    "mcp",
+    "model-context-protocol",
+    "cli",
+    "mdx",
+    "agents",
+    "human-in-the-loop",
+    "llms-txt",
+    "headless-cms"
+  ],
+  "author": "Archway AI",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "bin": {
+    "archway-cms": "./src/cli-main.ts",
+    "archway-cms-mcp": "./src/mcp-main.ts"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public",
+    "bin": {
+      "archway-cms": "./dist/cli-main.js",
+      "archway-cms-mcp": "./dist/mcp-main.js"
+    },
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "scripts": {
+    "build": "tsup && node -e \"import('node:fs').then(fs => { fs.chmodSync('dist/cli-main.js', 0o755); fs.chmodSync('dist/mcp-main.js', 0o755); })\"",
+    "type-check": "tsc --noEmit",
+    "prepublishOnly": "pnpm build"
+  },
+  "dependencies": {
+    "@archwayai/cms-core": "workspace:^",
+    "@archwayai/mdx-blocks": "workspace:^"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.2"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Archway-AI/archway-content.git",
+    "directory": "packages/cms-mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/Archway-AI/archway-content/issues"
+  },
+  "homepage": "https://github.com/Archway-AI/archway-content/tree/main/packages/cms-mcp#readme"
+}

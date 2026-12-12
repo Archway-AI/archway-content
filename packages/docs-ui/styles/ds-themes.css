@@ -1,0 +1,518 @@
+/* The Archway block below is a verbatim copy of themes/archway.css, inlined
+   rather than imported, because lib/docs-styles.ts reads this file without expanding
+   imports. tests/lib/docs-style-reader.test.ts fails if the two drift. */
+/* Archway changes brand tokens; all template geometry and type scales stay shared. */
+[data-ds-theme='archway'] {
+  --ds-color-scheme: light;
+  --ds-background: #fafaf9;
+  --ds-surface: #f5f5f4;
+  --ds-surface-strong: #f0f0ed;
+  --ds-hover: #ecece8;
+  --ds-line: #e4e4e7;
+  --ds-line-soft: rgba(24, 24, 27, 0.06);
+  --ds-line-strong: #808080;
+  --ds-foreground: #18181b;
+  --ds-muted: #52525b;
+  --ds-dim: #71717a;
+  --ds-accent: #0f766e;
+  --ds-accent-quiet: color-mix(in oklab, #0f766e 10%, transparent);
+  --ds-cta-fill: #0f766e;
+  --ds-cta-label: #ffffff;
+  --ds-brand: #0f766e;
+  --ds-on-brand: #ffffff;
+  --ds-brand-hover: #115e59;
+  --ds-brand-quiet: color-mix(in oklab, var(--ds-brand) 10%, transparent);
+  --ds-link: var(--ds-accent);
+  --ds-success: #166534;
+  --ds-warning: #854d0e;
+  --ds-danger: #b91c1c;
+  --ds-info: #1d4ed8;
+  --ds-font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --ds-page-title-display-weight: 400;
+  --ds-font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-ds-mode='dark'] [data-ds-theme='archway']:not([data-ds-mode='light']),
+[data-ds-theme='archway'][data-ds-mode='dark'] {
+  --ds-color-scheme: dark;
+  --ds-background: #09090b;
+  --ds-surface: #18181b;
+  --ds-surface-strong: #202023;
+  --ds-hover: #27272a;
+  --ds-line: #3f3f46;
+  --ds-line-soft: rgba(250, 250, 250, 0.08);
+  --ds-line-strong: #71717a;
+  --ds-foreground: #fafafa;
+  --ds-muted: #d4d4d8;
+  --ds-dim: #a1a1aa;
+  --ds-accent: #5eead4;
+  --ds-accent-quiet: color-mix(in oklab, #5eead4 10%, transparent);
+  --ds-cta-fill: #5eead4;
+  --ds-cta-label: #09090b;
+  --ds-brand: #5eead4;
+  --ds-on-brand: #09090b;
+  --ds-brand-hover: #99f6e4;
+  --ds-brand-quiet: color-mix(in oklab, var(--ds-brand) 14%, transparent);
+  --ds-link: var(--ds-accent);
+  --ds-success: #86efac;
+  --ds-warning: #fcd34d;
+  --ds-danger: #fda4af;
+  --ds-info: #93c5fd;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Design System — themes
+
+   Each theme supplies values for the role tokens declared in ds-tokens.css.
+   A theme may change colour and typeface; it keeps the shared type scale,
+   measures, spacing, and closed semantic set intact.
+
+   Selection axes:
+     [data-ds-theme="neutral" | "archway" | "paper" | "ink"
+                   | "mono" | "console" | "plat" | "press"]  family
+     [data-ds-mode="dark"]  on an ancestor or the scope root  mode
+
+   CONTRAST: every role below is measured against EVERY ground it can land on
+   — background, surface, surface-strong and hover — not just the page
+   background. Floors: foreground 7.0, muted 4.5, dim 3.0, accent-as-text 4.5.
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* ══ NEUTRAL ══════════════════════════════════════════════════════════════
+   Brand-free reference. Supports light and dark.                           */
+
+[data-ds-theme='neutral'] {
+  --ds-background: #ffffff;
+  --ds-color-scheme: light; /* travels with --ds-background (inherited by DsSelect) */
+  --ds-surface: #ffffff;
+  --ds-surface-strong: #f4f4f5;
+  --ds-hover: #ededef;
+  --ds-line: rgba(0, 0, 0, 0.12);
+  --ds-line-soft: rgba(0, 0, 0, 0.06);
+  --ds-line-strong: #8b8b8b; /* field border: >=3:1 on background and surface */
+
+  --ds-foreground: #18181b; /* worst 15.15 */
+  --ds-muted: #52525b; /* worst  6.61 */
+  --ds-dim: #6b6b73; /* worst  4.52 */
+
+  --ds-accent: #18181b; /* worst 15.15 — monochrome by design */
+  --ds-accent-quiet: rgba(24, 24, 27, 0.08);
+  --ds-cta-fill: #18181b; /* white label 17.72 */
+  --ds-cta-label: #ffffff;
+  /* Brand accent: app workspaces only. */
+  --ds-brand: #b3501f; /* white label 5.14 */
+  --ds-on-brand: #ffffff;
+  --ds-brand-hover: #9a4419; /* white label 6.53 */
+  --ds-brand-quiet: color-mix(in oklab, var(--ds-brand) 10%, transparent);
+  --ds-link: var(--ds-foreground);
+
+  --ds-font-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Entity-type identity accents kept separate from the four semantic status
+     roles. Non-text marks only; neutral entities stay on --ds-dim. */
+  --ds-type-decision: #7457ab;
+  --ds-type-decision-quiet: color-mix(in oklab, var(--ds-type-decision) 10%, var(--ds-background));
+  --ds-type-runbook: #607400;
+  --ds-type-runbook-quiet: color-mix(in oklab, var(--ds-type-runbook) 10%, var(--ds-background));
+  --ds-type-pattern: #047692;
+  --ds-type-pattern-quiet: color-mix(in oklab, var(--ds-type-pattern) 10%, var(--ds-background));
+  --ds-type-idea: #9e4779;
+  --ds-type-idea-quiet: color-mix(in oklab, var(--ds-type-idea) 10%, var(--ds-background));
+  --ds-type-client: #06797e;
+  --ds-type-client-quiet: color-mix(in oklab, var(--ds-type-client) 10%, var(--ds-background));
+  --ds-type-concept: #8c4e96;
+  --ds-type-concept-quiet: color-mix(in oklab, var(--ds-type-concept) 10%, var(--ds-background));
+  --ds-type-company: var(--ds-dim);
+  --ds-type-company-quiet: color-mix(in oklab, var(--ds-type-company) 10%, var(--ds-background));
+  --ds-type-person: var(--ds-dim);
+  --ds-type-person-quiet: color-mix(in oklab, var(--ds-type-person) 10%, var(--ds-background));
+  --ds-type-repo: var(--ds-dim);
+  --ds-type-repo-quiet: color-mix(in oklab, var(--ds-type-repo) 10%, var(--ds-background));
+}
+
+/* Without :not([data-ds-mode='light']), a nested neutral scope root setting
+   light mode beneath a dark ancestor would still match the dark block. */
+[data-ds-mode='dark'] [data-ds-theme='neutral']:not([data-ds-mode='light']),
+[data-ds-theme='neutral'][data-ds-mode='dark'] {
+  --ds-background: #0b0c0e;
+  --ds-color-scheme: dark; /* travels with --ds-background (inherited by DsSelect) */
+  --ds-surface: #131518;
+  --ds-surface-strong: #1a1d21;
+  --ds-hover: #22262b;
+  --ds-line: rgba(255, 255, 255, 0.1);
+  --ds-line-soft: rgba(255, 255, 255, 0.06);
+  --ds-line-strong: #696a6b; /* field border: >=3:1 on background and surface */
+
+  --ds-foreground: #f2f2f3; /* worst 13.60 */
+  --ds-muted: #a9abb2; /* worst  6.63 */
+  --ds-dim: #8b8d94; /* worst  4.59 */
+
+  --ds-accent: #f2f2f3; /* worst 13.60 */
+  --ds-accent-quiet: rgba(242, 242, 243, 0.1);
+  --ds-cta-fill: #f2f2f3;
+  --ds-cta-label: #0b0c0e;
+  --ds-brand: #f6ad55; /* #1a202c label 8.57 */
+  --ds-on-brand: #1a202c;
+  --ds-brand-hover: #f8bd73; /* #1a202c label 9.73 */
+  --ds-brand-quiet: color-mix(in oklab, var(--ds-brand) 14%, transparent);
+
+  /* Dark entity-type identity accents. */
+  --ds-type-decision: #b093ed;
+  --ds-type-decision-quiet: color-mix(in oklab, var(--ds-type-decision) 10%, var(--ds-background));
+  --ds-type-runbook: #9ab24e;
+  --ds-type-runbook-quiet: color-mix(in oklab, var(--ds-type-runbook) 10%, var(--ds-background));
+  --ds-type-pattern: #1ab7e0;
+  --ds-type-pattern-quiet: color-mix(in oklab, var(--ds-type-pattern) 10%, var(--ds-background));
+  --ds-type-idea: #e183b6;
+  --ds-type-idea-quiet: color-mix(in oklab, var(--ds-type-idea) 10%, var(--ds-background));
+  --ds-type-client: #0cbdc4;
+  --ds-type-client-quiet: color-mix(in oklab, var(--ds-type-client) 10%, var(--ds-background));
+  --ds-type-concept: #cc89d6;
+  --ds-type-concept-quiet: color-mix(in oklab, var(--ds-type-concept) 10%, var(--ds-background));
+  --ds-type-company: var(--ds-dim);
+  --ds-type-company-quiet: color-mix(in oklab, var(--ds-type-company) 10%, var(--ds-background));
+  --ds-type-person: var(--ds-dim);
+  --ds-type-person-quiet: color-mix(in oklab, var(--ds-type-person) 10%, var(--ds-background));
+  --ds-type-repo: var(--ds-dim);
+  --ds-type-repo-quiet: color-mix(in oklab, var(--ds-type-repo) 10%, var(--ds-background));
+}
+
+/* ══ PAPER / INK ══════════════════════════════════════════════════════════
+   A light/dark pair using Instrument Sans + Geist Mono with a single mauve
+   accent for current-position signals. Each theme is single-mode.          */
+
+/* LIGHT ONLY. */
+[data-ds-theme='paper'] {
+  --ds-background: #efece5;
+  --ds-color-scheme: light; /* travels with --ds-background (inherited by DsSelect) */
+  --ds-surface: #f5f3ee;
+  --ds-surface-strong: #e7e3da;
+  --ds-hover: #e2ded4;
+  --ds-line: #e2ded4;
+  --ds-line-soft: rgba(21, 20, 15, 0.06);
+  --ds-line-strong: #827f7a; /* field border: >=3:1 on background and surface */
+
+  --ds-foreground: #15140f; /* worst 13.73 */
+  --ds-muted: #55534a; /* worst  5.74 */
+  --ds-dim: #6f6c60; /* worst  3.92 */
+
+  --ds-accent: #5b2ba3; /* worst  6.74 */
+  --ds-accent-quiet: color-mix(in oklab, #8839ef 10%, transparent);
+  --ds-cta-fill: #8839ef; /* white label 5.41 */
+  --ds-cta-label: #ffffff;
+  --ds-link: var(--ds-foreground);
+
+  --ds-success: #0d6e4a; /* worst 4.67 */
+  --ds-warning: #7d5100; /* worst 5.13 */
+  --ds-danger: #b3261e; /* worst 4.87 */
+  --ds-info: #1f5eb8; /* worst 4.66 */
+
+  --ds-font-display: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* DARK ONLY. */
+[data-ds-theme='ink'] {
+  --ds-background: #17171a;
+  --ds-color-scheme: dark; /* travels with --ds-background (inherited by DsSelect) */
+  --ds-surface: #1e1e22;
+  --ds-surface-strong: #222226;
+  --ds-hover: #26262b;
+  --ds-line: rgba(255, 255, 255, 0.1);
+  --ds-line-soft: rgba(255, 255, 255, 0.06);
+  --ds-line-strong: #717173; /* field border: >=3:1 on background and surface */
+
+  --ds-foreground: #eae8ee; /* worst 12.39 */
+  --ds-muted: #bdb9c9; /* worst  7.85 */
+  --ds-dim: #8e8a98; /* worst  4.47 */
+
+  --ds-accent: #cba6f7; /* worst  7.41 */
+  --ds-accent-quiet: color-mix(in oklab, #cba6f7 14%, transparent);
+  --ds-cta-fill: #cba6f7; /* #17171A label 8.81 */
+  --ds-cta-label: #17171a;
+  --ds-link: var(--ds-foreground);
+
+  --ds-font-display: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ══ MONO ═════════════════════════════════════════════════════════════════
+   Restrained neutral grey scale with one crisp blue accent, light and dark,
+   using Geist Sans and Geist Mono throughout.                              */
+
+[data-ds-theme='mono'] {
+  --ds-background: #ffffff;
+  --ds-color-scheme: light; /* travels with --ds-background (inherited by DsSelect) */
+  --ds-surface: #ffffff;
+  --ds-surface-strong: #fafafa;
+  --ds-hover: #f2f2f2;
+  --ds-line: #eaeaea;
+  --ds-line-soft: rgba(0, 0, 0, 0.05);
+  --ds-line-strong: #8f8f8f; /* field border: >=3:1 on background and surface */
+
+  --ds-foreground: #171717; /* worst 16.01 */
+  --ds-muted: #4d4d4d; /* worst  7.55 */
+  --ds-dim: #6d6d6d; /* worst  4.62 on hover (AA) */
+
+  --ds-accent: #0064e2; /* worst  4.78 */
+  --ds-accent-quiet: color-mix(in oklab, #0064e2 8%, transparent);
+  --ds-cta-fill: #171717; /* white label 17.93 */
+  --ds-cta-label: #ffffff;
+  --ds-link: var(--ds-foreground);
+
+  --ds-font-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* DARK — untinted neutral dark greys with inverted primary CTA. */
+[data-ds-mode='dark'] [data-ds-theme='mono']:not([data-ds-mode='light']),
+[data-ds-theme='mono'][data-ds-mode='dark'] {
+  --ds-background: #0a0a0a;
+  --ds-color-scheme: dark;
+  --ds-surface: #111111;
+  --ds-surface-strong: #1a1a1a;
+  --ds-hover: #1f1f1f;
+  --ds-line: #2e2e2e;
+  --ds-line-soft: rgba(255, 255, 255, 0.06);
+  --ds-line-strong: #8f8f8f; /* field border: 6.12 on background, 5.84 on surface */
+
+  --ds-foreground: #ededed; /* worst 14.08 */
+  --ds-muted: #a1a1a1; /* worst  6.38 */
+  --ds-dim: #8f8f8f; /* worst  5.10 */
+
+  --ds-accent: #3291ff; /* worst  5.20 */
+  --ds-accent-quiet: color-mix(in oklab, #3291ff 12%, transparent);
+  --ds-cta-fill: #ededed; /* ink label 16.91 */
+  --ds-cta-label: #0a0a0a;
+
+  color-scheme: dark;
+}
+
+/* ══ CONSOLE ══════════════════════════════════════════════════════════════
+   An ink-on-neutral operator console theme, light and dark, in Geist.
+   Matches themes/console.css verbatim. Floors are WCAG AA.                 */
+[data-ds-theme='console'] {
+  --ds-background: #fafafa; /* canvas */
+  --ds-color-scheme: light;
+  --ds-surface: #ffffff;
+  --ds-surface-strong: #ebebeb; /* the selected fill */
+  --ds-hover: rgba(0, 0, 0, 0.04); /* #f0f0f0 on canvas, #f5f5f5 on white */
+  --ds-line: #eaeaea;
+  --ds-line-soft: rgba(0, 0, 0, 0.05);
+  --ds-line-strong: #858585; /* field border: 3.10 on #ebebeb, 3.24 on hover */
+  --ds-foreground: #171717; /* worst 15.04 */
+  --ds-muted: #5e5e5e; /* worst 5.44 */
+  --ds-dim: #686868; /* worst 4.67 */
+  --ds-accent: #171717; /* worst 15.04; focus and active marks are ink */
+  --ds-accent-quiet: color-mix(in oklab, #171717 8%, transparent);
+  --ds-cta-fill: #171717;
+  --ds-cta-label: #ffffff;
+  --ds-brand: #171717; /* primary action, not the product colour */
+  --ds-on-brand: #ffffff;
+  --ds-brand-hover: #404040;
+  --ds-brand-quiet: color-mix(in oklab, var(--ds-brand) 8%, transparent);
+  --ds-link: var(--ds-foreground);
+  --ds-success: #0d6e4a; /* worst 5.26 */
+  --ds-fill: #ffffff;
+  --ds-overlay: #ffffff;
+  --ds-delta-up: #006300;
+  --ds-delta-down: #b3261e;
+  --ds-radius-sm: 0.375rem; /*  6, controls */
+  --ds-radius-md: 0.75rem; /* 12, cards */
+  --ds-radius-lg: 1rem; /* 16, sheets and dialogs */
+  /* Console only: the shadcn --radius the bridge rule below hands to shadcn components (.5rem,
+     so rounded-md is 6px and rounded-xl 12px). The nested-theme reset in ds-tokens.css blanks it in
+     any other theme root inside console. */
+  --ds-bridge-radius: 0.5rem;
+  --ds-font-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Dark: canvas and surface are both #000, so every container keeps its hairline, a sunken region
+   uses --ds-fill, and fields draw their edge with --ds-line-strong. --ds-success restates the
+   shared dark value from ds-tokens.css, because the light block above sets its own. */
+[data-ds-mode='dark'] [data-ds-theme='console']:not([data-ds-mode='light']),
+[data-ds-theme='console'][data-ds-mode='dark'] {
+  --ds-background: #000000;
+  --ds-color-scheme: dark;
+  --ds-surface: #000000;
+  --ds-surface-strong: #1f1f1f; /* the selected fill */
+  /* #0f0f0f on canvas, #191919 on fill, #2a2a2a on overlay */
+  --ds-hover: rgba(255, 255, 255, 0.06);
+  --ds-line: #2e2e2e;
+  --ds-line-soft: rgba(255, 255, 255, 0.06);
+  --ds-line-strong: #8f8f8f; /* field border: 6.49 on canvas, 5.10 on #1f1f1f */
+  --ds-foreground: #ededed; /* worst 14.08 */
+  --ds-muted: #a1a1a1; /* worst 6.38 */
+  --ds-dim: #8f8f8f; /* worst 5.10 */
+  --ds-accent: #ededed; /* worst 14.08 */
+  --ds-accent-quiet: color-mix(in oklab, #ededed 12%, transparent);
+  --ds-cta-fill: #ededed;
+  --ds-cta-label: #000000;
+  --ds-brand: #ededed;
+  --ds-on-brand: #000000;
+  --ds-brand-hover: #ffffff;
+  --ds-brand-quiet: color-mix(in oklab, var(--ds-brand) 12%, transparent);
+  --ds-success: #4d9d7f; /* worst 5.06 */
+  --ds-fill: #0a0a0a;
+  --ds-overlay: #1c1c1c;
+  --ds-delta-up: #3fbf5a;
+  --ds-delta-down: #f58f89;
+
+  color-scheme: dark;
+}
+
+/* Every rule below that reaches past the console root itself sits in an @scope that ends at a
+   nested theme root, so a different theme nested inside console (a theme switcher, an ops preview
+   frame) keeps its own bridge, select, rows and menus. The light restate stops at EVERY nested
+   theme root, console included, so a dark root of any theme inside a light console keeps its own
+   dark status tones. Each selector starts with :scope, which
+   weighs what the [data-ds-theme='console'] prefix weighed, so specificity is unchanged.
+
+   A light console scope root under a dark ancestor. The shared dark semantic set in ds-tokens.css
+   matches `[data-ds-mode='dark'] .ds-surface` through any ancestor, so without this a nested light
+   console would paint the dark status tones on its light grounds. These are console's light
+   values (success is console's own; the other three are the :root light values). */
+@scope ([data-ds-mode='dark'] [data-ds-root][data-ds-mode='light'][data-ds-theme='console']) to ([data-ds-theme]) {
+  :scope[data-ds-root][data-ds-mode='light'][data-ds-theme='console'],
+  :scope[data-ds-root][data-ds-mode='light'][data-ds-theme='console'] .ds-surface {
+    --ds-success: #0d6e4a;
+    --ds-warning: #8a5a00;
+    --ds-danger: #b3261e;
+    --ds-info: #1f5eb8;
+  }
+}
+
+/* The shadcn bridge under console: secondary buttons paint --ds-fill, and --radius is
+   --ds-bridge-radius (.5rem), so rounded-md controls are 6px and rounded-xl cards 12px
+   (app/globals.css derives md as radius - 2 and xl as radius + 4). The descendant arms matter
+   because the base bridge re-declares both names on every inner .ds-surface (a sheet, a report
+   scope); a different theme root nested inside console is reached too, but there the
+   :where([data-ds-theme='console'] [data-ds-theme]:not([data-ds-theme='console'])) reset blanks --ds-fill and --ds-bridge-radius, so the fallbacks give
+   exactly what the base bridge gives it. Field borders already read --field-border (base bridge:
+   --ds-line-strong); --input stays the base --ds-line (it also paints the dark:bg-input/30 fill,
+   the switch track and the outline button border). */
+[data-ds-theme='console'].ds-surface,
+[data-ds-theme='console'][data-ds-root],
+[data-ds-theme='console'] .ds-surface,
+[data-ds-theme='console'] [data-ds-root] {
+  --secondary: var(--ds-fill, var(--ds-surface-strong));
+  --radius: var(--ds-bridge-radius, var(--ds-radius-md));
+}
+
+@scope ([data-ds-theme='console']) to ([data-ds-theme]:not([data-ds-theme='console'])) {
+  /* DsSelect's closed control is a field, so it paints --ds-fill under console. Hover still wins
+     (`.ds-select:hover:not(:disabled)` is more specific). */
+  :scope .ds-select {
+    background-color: var(--ds-fill);
+  }
+
+  /* Selected rows: the selected fill is the end state, so hover never replaces or stacks on it,
+     and a 2px ink bar at the inline start is the second cue (an inset shadow, so nothing shifts).
+     The row's checkbox carries the state for assistive technology. */
+  :scope .ds-dt__row[data-selected='true'] > *,
+  :scope .ds-dt__row[data-selected='true']:hover > * {
+    background: var(--ds-surface-strong);
+  }
+  :scope .ds-dt__row[data-selected='true'] > :first-child {
+    box-shadow: inset 2px 0 0 var(--ds-foreground);
+  }
+  :scope .ds-dt__row[data-selected='true'] > :first-child:dir(rtl) {
+    box-shadow: inset -2px 0 0 var(--ds-foreground);
+  }
+
+  /* Floating layers: inside --ds-overlay the selected #1f1f1f sits three steps from the #1c1c1c
+     ground, so the active or selected item uses the hover composite (#f5f5f5 light, #2a2a2a dark)
+     plus its check or mark. Status text never sits on a hovered overlay row: dark success,
+     warning and danger are 4.40 to 4.43 on #2a2a2a, so a highlighted destructive item takes the
+     foreground. */
+  :scope .ds-chip__option:hover,
+  :scope .ds-chip__option[aria-current='true'],
+  :scope .ds-dt__menu-item[data-state='checked'] {
+    background: var(--ds-hover);
+  }
+  :scope .ds-dt__menu-item--danger[data-highlighted] {
+    color: var(--ds-foreground);
+  }
+}
+
+/* ══ PLAT / PRESS ═════════════════════════════════════════════════════════
+   A light/dark pair sharing one warm terracotta hue inverted in lightness.
+   plat  — light: ruled paper ground, navy ink, italic serif display.
+   press — dark: near-black ground, apricot accent, heavy grotesk display.  */
+
+/* LIGHT ONLY. */
+[data-ds-theme='plat'] {
+  --ds-background: #ebe7e4;
+  --ds-color-scheme: light; /* travels with --ds-background (inherited by DsSelect) */
+  --ds-surface: #f4f2f0;
+  --ds-surface-strong: #e4dfda;
+  --ds-hover: #dcd6d1;
+  --ds-line: rgba(35, 45, 59, 0.14);
+  --ds-line-soft: rgba(35, 45, 59, 0.07);
+  --ds-line-strong: #7e7d7c; /* field border: >=3:1 on background and surface */
+
+  --ds-foreground: #232d3b; /* worst  9.66 */
+  --ds-muted: #4c5768; /* worst  5.08 */
+  --ds-dim: #6d7686; /* worst  3.18 */
+
+  --ds-accent: #9c3d1f; /* worst  4.70 — terracotta */
+  --ds-accent-quiet: color-mix(in oklab, #9c3d1f 10%, transparent);
+  --ds-cta-fill: #b0451f; /* white label 5.65 rest, 6.30 hover */
+  --ds-cta-label: #ffffff;
+  --ds-link: var(--ds-foreground);
+
+  --ds-success: #0b6041; /* worst  5.28 */
+  --ds-warning: #7d5100; /* worst  4.78 */
+  --ds-danger: #a8221b; /* worst  5.01 */
+  --ds-info: #1d57ad; /* worst  4.83 */
+
+  --ds-ground-pattern:
+    linear-gradient(to right, var(--ds-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ds-line) 1px, transparent 1px),
+    linear-gradient(to right, var(--ds-line-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ds-line-soft) 1px, transparent 1px);
+  --ds-ground-pattern-size: 32px 32px, 32px 32px, 8px 8px, 8px 8px;
+
+  --ds-display-style: italic;
+  --ds-font-display: var(--font-instrument-serif), Georgia, serif;
+  --ds-page-title-display-weight: 400;
+  --ds-font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* DARK ONLY. Semantics come from the shared dark set in ds-tokens.css. */
+[data-ds-theme='press'] {
+  --ds-background: #101013;
+  --ds-color-scheme: dark; /* travels with --ds-background (inherited by DsSelect) */
+  --ds-surface: #17171c;
+  --ds-surface-strong: #1d1d23;
+  --ds-hover: #26262d;
+  --ds-line: rgba(255, 255, 255, 0.1);
+  --ds-line-soft: rgba(255, 255, 255, 0.06);
+  --ds-line-strong: #6b6b6d; /* field border: >=3:1 on background and surface */
+
+  --ds-foreground: #f2f0ed; /* worst 13.21 */
+  --ds-muted: #b3b0ab; /* worst  6.95 */
+  --ds-dim: #8a8781; /* worst  4.20 */
+
+  --ds-accent: #f0956a; /* worst  6.59 */
+  --ds-accent-quiet: color-mix(in oklab, #f0956a 14%, transparent);
+  --ds-cta-fill: #f0956a; /* #101013 label 8.33 rest, 9.09 hover */
+  --ds-cta-label: #101013;
+  --ds-link: var(--ds-foreground);
+
+  --ds-band-rule: 1px solid var(--ds-line);
+  --ds-band-rule-gap: var(--ds-space-8);
+
+  --ds-display-weight: 800;
+  --ds-font-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}

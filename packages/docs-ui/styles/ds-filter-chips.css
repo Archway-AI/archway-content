@@ -1,0 +1,247 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   DsFilterChips (components/ds/DsFilterChips.tsx): the queue / list toolbar
+   chips. Disclosure button + a panel of links; "×" clear link on an active
+   chip. Colour from --ds-* role tokens only; the accent appears only as the
+   "active state" slot (border + tint), like .sup-filter-chip.
+
+   Height is the compact toolbar control height. The fallback keeps it correct
+   before --ds-control-h-compact lands in ds-tokens.css.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.ds-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  min-height: var(--ds-control-h-compact, 2rem);
+  border: 1px solid var(--ds-line-strong);
+  border-radius: 999px;
+  background: var(--ds-surface);
+  color: var(--ds-foreground);
+  font-size: var(--ds-body-sm-size);
+}
+.ds-chip[data-ds-active='true'] {
+  border-color: var(--ds-accent);
+  background: color-mix(in oklab, var(--ds-accent) 12%, var(--ds-surface));
+}
+
+/* The no-JS / pre-hydration form: a native <details> whose <summary> is styled as the chip button. */
+.ds-chip__details {
+  display: block;
+}
+.ds-chip__details > summary {
+  list-style: none;
+}
+.ds-chip__details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ds-chip__btn {
+  position: relative;
+  display: inline-flex;
+  min-height: calc(
+    var(--ds-control-h-compact, 2rem) - 2px
+  ); /* the chip's inner height (1px border) */
+  align-items: center;
+  gap: var(--ds-space-1);
+  padding: 0 var(--ds-space-3);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ds-chip[data-ds-active='true'] .ds-chip__btn {
+  padding-inline-end: var(--ds-space-1);
+}
+/* A bare, active chip: a static label (no button, no panel) beside its clear link. */
+.ds-chip__static {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--ds-space-1) 0 var(--ds-space-3);
+}
+.ds-chip__chevron {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+}
+.ds-chip__btn[aria-expanded='true'] .ds-chip__chevron,
+.ds-chip__details[open] > summary .ds-chip__chevron {
+  transform: rotate(180deg);
+}
+
+/* The "×": a link, at least 24x24 (WCAG 2.5.8). */
+.ds-chip__clear {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding-inline-end: var(--ds-space-1);
+  border-radius: 999px;
+  color: inherit;
+  text-decoration: none;
+  line-height: 1;
+}
+
+.ds-chip__btn:focus-visible,
+.ds-chip__clear:focus-visible,
+.ds-chip__option:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+/* The popover panel (desktop). */
+.ds-chip__panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + var(--ds-space-1));
+  inset-inline-start: 0;
+  min-width: 12rem;
+  max-height: min(24rem, 60vh);
+  overflow-y: auto;
+  padding: var(--ds-space-1);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-overlay, var(--ds-surface));
+  box-shadow: var(--ds-shadow-overlay);
+}
+.ds-chip__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds-chip__option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 2rem;
+  /* The end padding reserves the current option's check (.ds-chip__option-check) on EVERY
+     row, so moving the current value never changes a row's or the menu's width. */
+  padding: 0 calc(var(--ds-space-3) + var(--ds-space-2) + 0.875rem) 0 var(--ds-space-3);
+  border-radius: var(--ds-radius-sm);
+  color: var(--ds-foreground);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ds-chip__option:hover {
+  background: var(--ds-surface-strong);
+}
+/* The current option: the tint plus the check (and aria-current). No bold: a heavier weight
+   widens the label, so moving the current value would shift a long-label menu's width.
+   The check renders on every aria-current option (DsFilterChips). */
+.ds-chip__option[aria-current='true'] {
+  background: color-mix(in oklab, var(--ds-accent) 12%, var(--ds-surface));
+}
+
+/* The phone Sheet: the same panel list, bigger targets. */
+.ds-chips-sheet {
+  max-height: 80vh;
+  overflow-y: auto;
+  border: 1px solid var(--ds-line);
+  box-shadow: var(--ds-shadow-overlay);
+}
+.ds-chips-sheet__body {
+  padding: 0 var(--ds-space-4) var(--ds-space-4);
+}
+.ds-chips-sheet .ds-chip__option {
+  min-height: 2.75rem;
+}
+
+/* Touch (phone AND tablet): a real 40px visual target, no invisible extensions (they overlap the
+   neighbouring rows of a wrapping toolbar and make the hit ambiguous). With a fine pointer the
+   chip stays at the compact 32px, at every width. The button and the "x" stretch to the chip's
+   height (40px minus its 1px borders) and sit side by side with no overlap. */
+@media (pointer: coarse) {
+  .ds-chip {
+    min-height: var(--ds-control-h-touch, 2.5rem);
+  }
+  .ds-chip__btn {
+    min-height: calc(var(--ds-control-h-touch, 2.5rem) - 2px);
+  }
+}
+
+/* ── Toggle chips: AND toggles as links ───────────────────────────────────────────────────── */
+.ds-chips__toggles {
+  /* The hairline is the group's own edge (logo #460), so it can never dangle at a line end. */
+  border-inline-start: 1px solid var(--ds-line);
+  padding-inline-start: var(--ds-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.ds-chips__toggles-label {
+  color: var(--ds-muted);
+  font-size: var(--ds-body-sm-size);
+}
+/* Below 768 the divider goes, but the label stays, as its own small line above the toggles:
+   without it the toggles read as more facets and the AND meaning is lost. */
+@media (max-width: 767px) {
+  .ds-chips__toggles {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+  }
+  .ds-chips__toggles-label {
+    flex-basis: 100%;
+  }
+}
+/* Off: an outline chip; on: the active chip (data-ds-active) plus a check. No ×. */
+.ds-chip--toggle {
+  align-items: center;
+  gap: var(--ds-space-1);
+  padding: 0 var(--ds-space-3);
+  text-decoration: none;
+}
+.ds-chip--toggle:focus-visible,
+.ds-chips__clear-all:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+.ds-chip--toggle[aria-disabled='true'] {
+  color: var(--ds-muted);
+  cursor: not-allowed;
+}
+.ds-chip__check {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+}
+/* The current option's check sits at the row's far end, in the end padding every option
+   reserves (.ds-chip__option), so it never widens a row or overlaps a label or count. */
+.ds-chip__option-check {
+  position: absolute;
+  inset-inline-end: var(--ds-space-3);
+  top: 50%;
+  transform: translateY(-50%);
+}
+.ds-chip__count {
+  color: var(--ds-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ds-chip[data-ds-active='true'] .ds-chip__count {
+  color: inherit;
+}
+.ds-chips__clear-all {
+  /* Meet compact control height on desktop and touch floor below. */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ds-control-h-compact, 2rem);
+  color: var(--ds-foreground);
+  font-size: var(--ds-body-sm-size);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .ds-chips__clear-all {
+    min-height: var(--ds-control-h-touch, 2.5rem);
+  }
+}

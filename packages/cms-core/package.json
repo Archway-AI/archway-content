@@ -1,0 +1,309 @@
+{
+  "name": "@archwayai/cms-core",
+  "version": "1.1.0",
+  "description": "Design-free Apache-2.0 content core for Git-native MDX sites: pluggable content-type registry, Velite schemas, publish-gate linting, GEO/AEO & llms.txt builders, headless docs navigation, pure search, and runtime Blob projection.",
+  "keywords": [
+    "archway",
+    "cms",
+    "mdx",
+    "velite",
+    "docs",
+    "blog",
+    "llms-txt",
+    "geo",
+    "publish-gate",
+    "headless-cms"
+  ],
+  "author": "Archway AI",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/lib/content-schema.mjs",
+    "./types/content": "./src/types/content.ts",
+    "./assets": "./src/lib/assets.ts",
+    "./content-api": "./src/lib/content-api.ts",
+    "./content-api-error": "./src/lib/content-api-error.ts",
+    "./content-draft-preview": "./src/lib/content-draft-preview.ts",
+    "./content-gate": "./src/lib/content-gate.ts",
+    "./content-id": "./src/lib/content-id.ts",
+    "./content-integrity": "./src/lib/content-integrity.ts",
+    "./content-layout": "./src/lib/content-layout.ts",
+    "./content-lint": "./src/lib/content-lint.ts",
+    "./content-source/blob-store": "./src/lib/content-source/blob-store.ts",
+    "./content-source/manifest": "./src/lib/content-source/manifest.ts",
+    "./content-source/projector": "./src/lib/content-source/projector.ts",
+    "./content-source/reader-source": "./src/lib/content-source/reader-source.ts",
+    "./content-source/reproject": "./src/lib/content-source/reproject.ts",
+    "./content-source/runtime-source": "./src/lib/content-source/runtime-source.ts",
+    "./content-source/types": "./src/lib/content-source/types.ts",
+    "./content-source/vercel-blob-store": "./src/lib/content-source/vercel-blob-store.ts",
+    "./content-tree": "./src/lib/content-tree.ts",
+    "./content-types": "./src/lib/content-types.ts",
+    "./content-writer": "./src/lib/content-writer.ts",
+    "./dates": "./src/lib/dates.ts",
+    "./frontmatter": "./src/lib/frontmatter.ts",
+    "./frontmatter-keys": "./src/lib/frontmatter-keys.ts",
+    "./geo/comparison": "./src/lib/geo/comparison.ts",
+    "./geo/extract": "./src/lib/geo/extract.ts",
+    "./geo/faq": "./src/lib/geo/faq.ts",
+    "./github-app-token": "./src/lib/github-app-token.ts",
+    "./github-fetch": "./src/lib/github-fetch.ts",
+    "./last-modified": "./src/lib/last-modified.ts",
+    "./mdx-pretty-code": "./src/lib/mdx-pretty-code.ts",
+    "./mdx-runtime-render": "./src/lib/mdx-runtime-render.ts",
+    "./review-rejection": "./src/lib/review-rejection.ts",
+    "./review-runs": "./src/lib/review-runs.ts",
+    "./run-branch": "./src/lib/run-branch.ts",
+    "./studio-documents": "./src/lib/studio-documents.ts",
+    "./studio-publish": "./src/lib/studio-publish.ts",
+    "./studio-status": "./src/lib/studio-status.ts",
+    "./taxonomy": "./src/lib/taxonomy.ts",
+    "./docs-nav": "./src/lib/docs-nav.ts",
+    "./llms": "./src/lib/llms.ts",
+    "./search": "./src/lib/search.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./schema": {
+        "types": "./dist/lib/content-schema.d.ts",
+        "import": "./dist/lib/content-schema.js"
+      },
+      "./types/content": {
+        "types": "./dist/types/content.d.ts",
+        "import": "./dist/types/content.js"
+      },
+      "./assets": {
+        "types": "./dist/lib/assets.d.ts",
+        "import": "./dist/lib/assets.js"
+      },
+      "./content-api": {
+        "types": "./dist/lib/content-api.d.ts",
+        "import": "./dist/lib/content-api.js"
+      },
+      "./content-api-error": {
+        "types": "./dist/lib/content-api-error.d.ts",
+        "import": "./dist/lib/content-api-error.js"
+      },
+      "./content-draft-preview": {
+        "types": "./dist/lib/content-draft-preview.d.ts",
+        "import": "./dist/lib/content-draft-preview.js"
+      },
+      "./content-gate": {
+        "types": "./dist/lib/content-gate.d.ts",
+        "import": "./dist/lib/content-gate.js"
+      },
+      "./content-id": {
+        "types": "./dist/lib/content-id.d.ts",
+        "import": "./dist/lib/content-id.js"
+      },
+      "./content-integrity": {
+        "types": "./dist/lib/content-integrity.d.ts",
+        "import": "./dist/lib/content-integrity.js"
+      },
+      "./content-layout": {
+        "types": "./dist/lib/content-layout.d.ts",
+        "import": "./dist/lib/content-layout.js"
+      },
+      "./content-lint": {
+        "types": "./dist/lib/content-lint.d.ts",
+        "import": "./dist/lib/content-lint.js"
+      },
+      "./content-source/blob-store": {
+        "types": "./dist/lib/content-source/blob-store.d.ts",
+        "import": "./dist/lib/content-source/blob-store.js"
+      },
+      "./content-source/manifest": {
+        "types": "./dist/lib/content-source/manifest.d.ts",
+        "import": "./dist/lib/content-source/manifest.js"
+      },
+      "./content-source/projector": {
+        "types": "./dist/lib/content-source/projector.d.ts",
+        "import": "./dist/lib/content-source/projector.js"
+      },
+      "./content-source/reader-source": {
+        "types": "./dist/lib/content-source/reader-source.d.ts",
+        "import": "./dist/lib/content-source/reader-source.js"
+      },
+      "./content-source/reproject": {
+        "types": "./dist/lib/content-source/reproject.d.ts",
+        "import": "./dist/lib/content-source/reproject.js"
+      },
+      "./content-source/runtime-source": {
+        "types": "./dist/lib/content-source/runtime-source.d.ts",
+        "import": "./dist/lib/content-source/runtime-source.js"
+      },
+      "./content-source/types": {
+        "types": "./dist/lib/content-source/types.d.ts",
+        "import": "./dist/lib/content-source/types.js"
+      },
+      "./content-source/vercel-blob-store": {
+        "types": "./dist/lib/content-source/vercel-blob-store.d.ts",
+        "import": "./dist/lib/content-source/vercel-blob-store.js"
+      },
+      "./content-tree": {
+        "types": "./dist/lib/content-tree.d.ts",
+        "import": "./dist/lib/content-tree.js"
+      },
+      "./content-types": {
+        "types": "./dist/lib/content-types.d.ts",
+        "import": "./dist/lib/content-types.js"
+      },
+      "./content-writer": {
+        "types": "./dist/lib/content-writer.d.ts",
+        "import": "./dist/lib/content-writer.js"
+      },
+      "./dates": {
+        "types": "./dist/lib/dates.d.ts",
+        "import": "./dist/lib/dates.js"
+      },
+      "./frontmatter": {
+        "types": "./dist/lib/frontmatter.d.ts",
+        "import": "./dist/lib/frontmatter.js"
+      },
+      "./frontmatter-keys": {
+        "types": "./dist/lib/frontmatter-keys.d.ts",
+        "import": "./dist/lib/frontmatter-keys.js"
+      },
+      "./geo/comparison": {
+        "types": "./dist/lib/geo/comparison.d.ts",
+        "import": "./dist/lib/geo/comparison.js"
+      },
+      "./geo/extract": {
+        "types": "./dist/lib/geo/extract.d.ts",
+        "import": "./dist/lib/geo/extract.js"
+      },
+      "./geo/faq": {
+        "types": "./dist/lib/geo/faq.d.ts",
+        "import": "./dist/lib/geo/faq.js"
+      },
+      "./github-app-token": {
+        "types": "./dist/lib/github-app-token.d.ts",
+        "import": "./dist/lib/github-app-token.js"
+      },
+      "./github-fetch": {
+        "types": "./dist/lib/github-fetch.d.ts",
+        "import": "./dist/lib/github-fetch.js"
+      },
+      "./last-modified": {
+        "types": "./dist/lib/last-modified.d.ts",
+        "import": "./dist/lib/last-modified.js"
+      },
+      "./mdx-pretty-code": {
+        "types": "./dist/lib/mdx-pretty-code.d.ts",
+        "import": "./dist/lib/mdx-pretty-code.js"
+      },
+      "./mdx-runtime-render": {
+        "types": "./dist/lib/mdx-runtime-render.d.ts",
+        "import": "./dist/lib/mdx-runtime-render.js"
+      },
+      "./review-rejection": {
+        "types": "./dist/lib/review-rejection.d.ts",
+        "import": "./dist/lib/review-rejection.js"
+      },
+      "./review-runs": {
+        "types": "./dist/lib/review-runs.d.ts",
+        "import": "./dist/lib/review-runs.js"
+      },
+      "./run-branch": {
+        "types": "./dist/lib/run-branch.d.ts",
+        "import": "./dist/lib/run-branch.js"
+      },
+      "./studio-documents": {
+        "types": "./dist/lib/studio-documents.d.ts",
+        "import": "./dist/lib/studio-documents.js"
+      },
+      "./studio-publish": {
+        "types": "./dist/lib/studio-publish.d.ts",
+        "import": "./dist/lib/studio-publish.js"
+      },
+      "./studio-status": {
+        "types": "./dist/lib/studio-status.d.ts",
+        "import": "./dist/lib/studio-status.js"
+      },
+      "./taxonomy": {
+        "types": "./dist/lib/taxonomy.d.ts",
+        "import": "./dist/lib/taxonomy.js"
+      },
+      "./docs-nav": {
+        "types": "./dist/lib/docs-nav.d.ts",
+        "import": "./dist/lib/docs-nav.js"
+      },
+      "./llms": {
+        "types": "./dist/lib/llms.d.ts",
+        "import": "./dist/lib/llms.js"
+      },
+      "./search": {
+        "types": "./dist/lib/search.d.ts",
+        "import": "./dist/lib/search.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "scripts": {
+    "build": "tsup && node -e \"import('node:fs').then(fs => fs.copyFileSync('src/lib/content-schema.d.ts','dist/lib/content-schema.d.ts'))\"",
+    "type-check": "tsc --noEmit",
+    "prepublishOnly": "pnpm build"
+  },
+  "dependencies": {
+    "@mdx-js/mdx": "^3.1.1",
+    "mdast-util-mdx-jsx": "^3.2.0",
+    "rehype-pretty-code": "^0.14.1",
+    "rehype-slug": "^6.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-mdx": "^3.1.1",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5",
+    "yaml": "2.8.4"
+  },
+  "peerDependencies": {
+    "@vercel/blob": "^2.4.0",
+    "@vercel/oidc": "^3.2.0",
+    "velite": "^0.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@vercel/blob": {
+      "optional": true
+    },
+    "@vercel/oidc": {
+      "optional": true
+    },
+    "velite": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/mdast": "^4.0.4",
+    "@types/node": "^22.10.0",
+    "@vercel/blob": "^2.4.0",
+    "@vercel/oidc": "^3.2.0",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.2"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Archway-AI/archway-content.git",
+    "directory": "packages/cms-core"
+  },
+  "bugs": {
+    "url": "https://github.com/Archway-AI/archway-content/issues"
+  },
+  "homepage": "https://github.com/Archway-AI/archway-content#readme"
+}

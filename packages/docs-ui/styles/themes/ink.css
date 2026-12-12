@@ -1,0 +1,24 @@
+[data-ds-theme='ink'] {
+  --ds-background: #17171a;
+  --ds-color-scheme: dark;
+  --ds-surface: #1e1e22;
+  --ds-surface-strong: #222226;
+  --ds-hover: #26262b;
+  --ds-line: rgba(255, 255, 255, 0.1);
+  --ds-line-soft: rgba(255, 255, 255, 0.06);
+  --ds-line-strong: #717173;
+
+  --ds-foreground: #eae8ee;
+  --ds-muted: #bdb9c9;
+  --ds-dim: #8e8a98;
+
+  --ds-accent: #cba6f7;
+  --ds-accent-quiet: color-mix(in oklab, #cba6f7 14%, transparent);
+  --ds-cta-fill: #cba6f7;
+  --ds-cta-label: #17171a;
+  --ds-link: var(--ds-foreground);
+
+  --ds-font-display: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}

@@ -1,0 +1,91 @@
+[data-ds-theme='neutral'] {
+  --ds-background: #ffffff;
+  --ds-color-scheme: light;
+  --ds-surface: #ffffff;
+  --ds-surface-strong: #f4f4f5;
+  --ds-hover: #ededef;
+  --ds-line: rgba(0, 0, 0, 0.12);
+  --ds-line-soft: rgba(0, 0, 0, 0.06);
+  --ds-line-strong: #8b8b8b;
+
+  --ds-foreground: #18181b;
+  --ds-muted: #52525b;
+  --ds-dim: #6b6b73;
+
+  --ds-accent: #18181b;
+  --ds-accent-quiet: rgba(24, 24, 27, 0.08);
+  --ds-cta-fill: #18181b;
+  --ds-cta-label: #ffffff;
+
+  --ds-brand: #b3501f;
+  --ds-on-brand: #ffffff;
+  --ds-brand-hover: #9a4419;
+  --ds-brand-quiet: color-mix(in oklab, var(--ds-brand) 10%, transparent);
+  --ds-link: var(--ds-foreground);
+
+  --ds-font-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --ds-type-decision: #7457ab;
+  --ds-type-decision-quiet: color-mix(in oklab, var(--ds-type-decision) 10%, var(--ds-background));
+  --ds-type-runbook: #607400;
+  --ds-type-runbook-quiet: color-mix(in oklab, var(--ds-type-runbook) 10%, var(--ds-background));
+  --ds-type-pattern: #047692;
+  --ds-type-pattern-quiet: color-mix(in oklab, var(--ds-type-pattern) 10%, var(--ds-background));
+  --ds-type-idea: #9e4779;
+  --ds-type-idea-quiet: color-mix(in oklab, var(--ds-type-idea) 10%, var(--ds-background));
+  --ds-type-client: #06797e;
+  --ds-type-client-quiet: color-mix(in oklab, var(--ds-type-client) 10%, var(--ds-background));
+  --ds-type-concept: #8c4e96;
+  --ds-type-concept-quiet: color-mix(in oklab, var(--ds-type-concept) 10%, var(--ds-background));
+  --ds-type-company: var(--ds-dim);
+  --ds-type-company-quiet: color-mix(in oklab, var(--ds-type-company) 10%, var(--ds-background));
+  --ds-type-person: var(--ds-dim);
+  --ds-type-person-quiet: color-mix(in oklab, var(--ds-type-person) 10%, var(--ds-background));
+  --ds-type-repo: var(--ds-dim);
+  --ds-type-repo-quiet: color-mix(in oklab, var(--ds-type-repo) 10%, var(--ds-background));
+}
+[data-ds-mode='dark'] [data-ds-theme='neutral']:not([data-ds-mode='light']),
+[data-ds-theme='neutral'][data-ds-mode='dark'] {
+  --ds-background: #0b0c0e;
+  --ds-color-scheme: dark;
+  --ds-surface: #131518;
+  --ds-surface-strong: #1a1d21;
+  --ds-hover: #22262b;
+  --ds-line: rgba(255, 255, 255, 0.1);
+  --ds-line-soft: rgba(255, 255, 255, 0.06);
+  --ds-line-strong: #696a6b;
+
+  --ds-foreground: #f2f2f3;
+  --ds-muted: #a9abb2;
+  --ds-dim: #8b8d94;
+
+  --ds-accent: #f2f2f3;
+  --ds-accent-quiet: rgba(242, 242, 243, 0.1);
+  --ds-cta-fill: #f2f2f3;
+  --ds-cta-label: #0b0c0e;
+  --ds-brand: #f6ad55;
+  --ds-on-brand: #1a202c;
+  --ds-brand-hover: #f8bd73;
+  --ds-brand-quiet: color-mix(in oklab, var(--ds-brand) 14%, transparent);
+
+  --ds-type-decision: #b093ed;
+  --ds-type-decision-quiet: color-mix(in oklab, var(--ds-type-decision) 10%, var(--ds-background));
+  --ds-type-runbook: #9ab24e;
+  --ds-type-runbook-quiet: color-mix(in oklab, var(--ds-type-runbook) 10%, var(--ds-background));
+  --ds-type-pattern: #1ab7e0;
+  --ds-type-pattern-quiet: color-mix(in oklab, var(--ds-type-pattern) 10%, var(--ds-background));
+  --ds-type-idea: #e183b6;
+  --ds-type-idea-quiet: color-mix(in oklab, var(--ds-type-idea) 10%, var(--ds-background));
+  --ds-type-client: #0cbdc4;
+  --ds-type-client-quiet: color-mix(in oklab, var(--ds-type-client) 10%, var(--ds-background));
+  --ds-type-concept: #cc89d6;
+  --ds-type-concept-quiet: color-mix(in oklab, var(--ds-type-concept) 10%, var(--ds-background));
+  --ds-type-company: var(--ds-dim);
+  --ds-type-company-quiet: color-mix(in oklab, var(--ds-type-company) 10%, var(--ds-background));
+  --ds-type-person: var(--ds-dim);
+  --ds-type-person-quiet: color-mix(in oklab, var(--ds-type-person) 10%, var(--ds-background));
+  --ds-type-repo: var(--ds-dim);
+  --ds-type-repo-quiet: color-mix(in oklab, var(--ds-type-repo) 10%, var(--ds-background));
+}

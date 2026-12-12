@@ -1,0 +1,18 @@
+# Changelog
+
+## 1.1.0 (2026-12-12)
+
+- **`@archwayai/cms-core@1.1.0`**: Exposed 6 explicit subpath exports (`./content-api-error`, `./content-id`, `./dates`, `./frontmatter-keys`, `./last-modified`, `./review-rejection`), hardened `ContentWriter` collection descriptor lookup so `visibility: 'internal'` refusals are never swallowed across mutation methods, and added 12 export-map, headless-boundary, and safety contract tests.
+
+## 1.0.1 / Wave B (2026-12-12)
+
+- **`@archwayai/cms-core@1.0.1` & `@archwayai/docs-ui@1.0.1`**: Clean-room OSS hygiene pass across package declarations, stylesheets, and sourcemaps, backed by automated tarball hygiene verification in `tests/oss-hygiene.test.ts` and `scripts/pack-check.mjs`.
+- **`@archwayai/mdx-blocks@1.0.0`**: Published live on `registry.npmjs.org` — lossless, UI-free MDX ↔ structured block (`VBlock[]`) bridge with byte-exact `rawMdx` preservation and `validateMdx()`.
+- **`@archwayai/cms-mcp@1.0.0`**: Published live on `registry.npmjs.org` — agent-first, zero-third-party-dependency MCP JSON-RPC 2.0 `stdio` server (`archway-cms-mcp`) and CLI (`archway-cms`) over `@archwayai/cms-core` and `@archwayai/mdx-blocks` with 9 read-only tools, 2 MCP resources, and 2 draft-only write tools gated behind two-key Decision Cards (`confirm: true` + `CMS_MCP_ALLOW_WRITES=1`).
+
+## 1.0.0 (2026-12-11)
+
+Initial Apache-2.0 public release on `registry.npmjs.org`:
+
+- **`@archwayai/cms-core@1.0.0`**: Design-free Git-native MDX content engine — pluggable content-type registry, Velite collection builder, frontmatter/lint/publish-gate pipeline, GEO/AEO extractors, `/llms.txt` & `/llms-full.txt` builders, headless docs navigation, static search engine, and optional runtime Blob projection (`@vercel/blob` and `@vercel/oidc` moved to optional peers).
+- **`@archwayai/docs-ui@1.0.0`**: Scoped React 19 / Next 16 UI system for Docs, Help Centers, Changelogs, and Blogs with 8 built-in WCAG-verified themes (`neutral`, `archway`, `mono`, `console`, `paper`, `ink`, `plat`, `press`), `defineDsTheme()` custom theme contract, `DsDataTable`, search primitives, and standalone icon registry (inlined `categorySlug`, zero mandatory `cms-core` runtime dependency).

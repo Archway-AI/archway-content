@@ -1,0 +1,74 @@
+{
+  "name": "@archwayai/mdx-blocks",
+  "version": "1.0.0",
+  "description": "Lossless, UI-free Apache-2.0 MDX ↔ structured block (VBlock) bridge with byte-exact rawMdx preservation for custom JSX, GFM tables, and non-standard Markdown.",
+  "keywords": [
+    "archway",
+    "mdx",
+    "markdown",
+    "mdast",
+    "blocks",
+    "editor",
+    "cms",
+    "lossless",
+    "roundtrip"
+  ],
+  "author": "Archway AI",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "type-check": "tsc --noEmit",
+    "prepublishOnly": "pnpm build"
+  },
+  "dependencies": {
+    "@types/mdast": "^4.0.4",
+    "mdast-util-gfm": "^3.1.0",
+    "mdast-util-mdx": "^3.0.0",
+    "mdast-util-mdx-jsx": "^3.2.0",
+    "mdast-util-to-markdown": "^2.1.2",
+    "remark-gfm": "^4.0.1",
+    "remark-mdx": "^3.1.1",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.2"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Archway-AI/archway-content.git",
+    "directory": "packages/mdx-blocks"
+  },
+  "bugs": {
+    "url": "https://github.com/Archway-AI/archway-content/issues"
+  },
+  "homepage": "https://github.com/Archway-AI/archway-content/tree/main/packages/mdx-blocks#readme"
+}

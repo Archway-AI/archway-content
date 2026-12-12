@@ -1,0 +1,385 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   Design System — visual vocabulary: brand marks and the specimen layouts
+   that document pills, categories and imagery.
+
+   Rules: content/docs/visual-vocabulary.mdx. Components: DsBrandMark.tsx,
+   DsVocabulary.tsx. Everything colours from --ds-* only.
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* ── Third-party mark ────────────────────────────────────────────────────── */
+
+.ds-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  color: inherit;
+  vertical-align: -0.25em;
+}
+.ds-brand__tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface-strong);
+  color: var(--ds-foreground);
+}
+.ds-brand__tile > svg,
+.ds-brand__tile > img {
+  display: block;
+  width: 60%;
+  height: 60%;
+  object-fit: contain;
+}
+/* Brand colour: the vendor's own asset, untouched, on the page ground —
+   never on surface-strong or hover, which would tint it. */
+.ds-brand[data-ds-brand-colour='brand'] .ds-brand__tile {
+  background: var(--ds-background);
+}
+.ds-brand[data-ds-brand-colour='brand'] .ds-brand__tile > img {
+  width: 100%;
+  height: 100%;
+}
+/* Placeholder: a dashed tile and a mono monogram. Cannot be mistaken for a
+   logo — that is the point. */
+.ds-brand[data-ds-brand-placeholder] .ds-brand__tile {
+  border-style: dashed;
+  color: var(--ds-muted);
+}
+.ds-brand__monogram {
+  font-family: var(--ds-font-mono);
+  font-weight: 500;
+  line-height: 1;
+}
+.ds-brand__name {
+  font-size: var(--ds-body-sm-size);
+  line-height: 1.2;
+  color: var(--ds-foreground);
+}
+
+.ds-brand[data-ds-brand-size='sm'] .ds-brand__tile {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 4px;
+}
+.ds-brand[data-ds-brand-size='sm'] .ds-brand__monogram {
+  font-size: 0.625rem;
+}
+.ds-brand[data-ds-brand-size='sm'] .ds-brand__name {
+  font-size: inherit;
+}
+
+/* The inline case is TEXT, not a flex row.
+
+   As inline-flex with vertical-align:-0.25em the whole mark was pushed below
+   the text baseline, so the vendor name sat low and the sentence's own full
+   stop after it read as a raised middot. A hard line-height:1.2 also fought
+   the 1.75 of the prose around it.
+
+   Laying it out as inline flow puts the name back on the paragraph's own
+   baseline and leaves only the TILE to be optically aligned — nudged down a
+   fraction so it centres on the x-height rather than sitting on the
+   baseline. The gap also comes down: a name and its tile are one unit and
+   should sit closer than two words. */
+.ds-brand[data-ds-brand-size='sm'] {
+  display: inline;
+  vertical-align: baseline;
+  gap: 0;
+  white-space: nowrap;
+}
+.ds-brand[data-ds-brand-size='sm'] .ds-brand__tile {
+  vertical-align: -0.22em;
+  margin-right: 0.25em;
+}
+.ds-brand[data-ds-brand-size='sm'] .ds-brand__name {
+  line-height: inherit;
+}
+.ds-brand[data-ds-brand-size='md'] .ds-brand__tile {
+  width: 2rem;
+  height: 2rem;
+}
+.ds-brand[data-ds-brand-size='md'] .ds-brand__monogram {
+  font-size: 0.875rem;
+}
+.ds-brand[data-ds-brand-size='lg'] .ds-brand__tile {
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--ds-radius-md);
+}
+.ds-brand[data-ds-brand-size='lg'] .ds-brand__monogram {
+  font-size: 1.25rem;
+}
+.ds-brand[data-ds-brand-size='lg'] .ds-brand__name {
+  font-size: var(--ds-body-size);
+}
+
+/* ── Specimen layouts ────────────────────────────────────────────────────── */
+
+.ds-vocab {
+  margin: var(--ds-space-4) 0 var(--ds-space-6);
+  display: grid;
+  gap: var(--ds-space-3);
+}
+
+.ds-vocab__row {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: var(--ds-space-4);
+  row-gap: var(--ds-space-1);
+  padding: var(--ds-space-3) 0;
+  border-top: 1px solid var(--ds-line-soft);
+}
+.ds-vocab__row--disagree {
+  border-top-color: color-mix(in oklab, var(--ds-warning) 40%, transparent);
+}
+.ds-vocab__k {
+  grid-row: 1 / span 2;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-muted);
+  padding-top: 0.2em;
+}
+.ds-vocab__v {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2) var(--ds-space-3);
+  min-width: 0;
+}
+.ds-vocab__v--baseline {
+  align-items: flex-end;
+}
+.ds-vocab__note {
+  grid-column: 2;
+  font-size: var(--ds-caption-size);
+  line-height: var(--ds-caption-lh);
+  color: var(--ds-muted);
+}
+.ds-vocab__inline-list {
+  margin: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}
+/* .ds-change__kind sets a 4.75rem column for the changelog; as a specimen it
+   should hug its word. */
+.ds-vocab .ds-change__kind {
+  min-width: 0;
+}
+
+/* Context blocks: one category, four places. */
+.ds-vocab__ctx {
+  display: grid;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-4);
+  border: 1px solid var(--ds-line-soft);
+  border-radius: var(--ds-radius-md);
+}
+.ds-vocab__ctx > .ds-meta {
+  display: block;
+}
+.ds-vocab__cards.ds-cards {
+  margin-bottom: 0;
+}
+.ds-vocab__mock-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+}
+.ds-vocab__mock-h1 {
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-h2-size);
+  line-height: var(--ds-h2-lh);
+  letter-spacing: var(--ds-h2-tracking);
+  font-weight: 400;
+}
+.ds-vocab__mock-header .ds-dek {
+  font-size: var(--ds-body-size);
+}
+.ds-vocab__mock-header .ds-icon-tile {
+  margin-bottom: var(--ds-space-2);
+}
+.ds-vocab__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.ds-vocab__list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-2) 0;
+  border-bottom: 1px solid var(--ds-line-soft);
+  color: var(--ds-muted);
+}
+.ds-vocab__list-row:last-child {
+  border-bottom: 0;
+}
+.ds-vocab__list-title {
+  flex: 1 1 auto;
+  color: var(--ds-foreground);
+  min-width: 0;
+}
+.ds-vocab__filter {
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+/* Active filter = accent hairline + foreground text. Accent as an ACTIVE
+   STATE is one of the three slots; a filled accent pill is not.
+   `data-ds-active`, not `aria-pressed` (UX review 2026-09-27 #4, critical,
+   pre-existing): these specimens are plain spans, not buttons, so
+   `aria-pressed` was an invalid ARIA state on an element with no pressed-
+   button role. The data attribute carries the same on/off fact for CSS
+   without claiming a widget role the element doesn't have. */
+.ds-vocab__filter[data-ds-active='true'] {
+  border-color: var(--ds-accent);
+  color: var(--ds-foreground);
+}
+.ds-vocab__filter[data-ds-active='false'] {
+  color: var(--ds-muted);
+}
+
+/* Logo sizes on a common baseline. */
+/* A specimen grid, not a flex wrap.
+
+   Flex sized each cell to its LABEL, so "16px, inline on a body line" made
+   a wide cell and "48px, hero" a narrow one: rows came out ragged, the
+   marks sat at different heights, and the captions ran together so you
+   could not tell which label belonged to which tile.
+
+   Uniform columns, a fixed stage row so every mark shares one baseline,
+   and everything aligned to the start of its own cell. */
+.ds-vocab__logos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--ds-space-6) var(--ds-space-4);
+}
+.ds-vocab__logo {
+  display: grid;
+  /* Constant stage row: the 16px mark and the 48px mark line up. */
+  grid-template-rows: 5rem auto auto;
+  gap: var(--ds-space-2) 0;
+  justify-items: start;
+  align-content: start;
+  min-width: 0;
+}
+.ds-vocab__logo-name {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-meta-lh);
+  color: var(--ds-foreground);
+}
+.ds-vocab__logo-use {
+  font-size: var(--ds-caption-size);
+  line-height: var(--ds-caption-lh);
+  color: var(--ds-muted);
+  margin-top: calc(var(--ds-space-1) * -1);
+}
+.ds-vocab__logo-stage {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 5rem;
+  height: 5rem;
+  border: 1px solid var(--ds-line-soft);
+  border-radius: var(--ds-radius-sm);
+  color: var(--ds-foreground);
+}
+.ds-vocab__logo-stage--muted {
+  color: var(--ds-muted);
+}
+
+.ds-vocab__brands {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--ds-space-3);
+}
+
+/* Imagery specimens. */
+.ds-vocab__step {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  gap: var(--ds-space-3);
+}
+.ds-vocab__step-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  border: 1px solid var(--ds-line);
+  background: var(--ds-surface-strong);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  color: var(--ds-foreground);
+}
+.ds-vocab__step-body {
+  display: grid;
+  gap: var(--ds-space-2);
+  min-width: 0;
+}
+.ds-vocab__step-title {
+  font-weight: 600;
+}
+.ds-vocab__step-goal {
+  margin: 0;
+  color: var(--ds-muted);
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+}
+.ds-vocab__frame.ds-frame {
+  margin: 0;
+}
+.ds-vocab__shot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-1);
+  width: 100%;
+  aspect-ratio: 5 / 2;
+  border: 1px dashed var(--ds-line);
+  border-radius: var(--ds-radius-sm);
+  color: var(--ds-muted);
+  font-size: var(--ds-body-sm-size);
+  text-align: center;
+  padding: var(--ds-space-3);
+}
+.ds-vocab__stamp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-2);
+  aspect-ratio: 16 / 9;
+  max-width: 24rem;
+  border: 1px solid var(--ds-line-soft);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface-strong);
+  color: var(--ds-foreground);
+}
+
+@media (max-width: 767px) {
+  .ds-vocab__row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+  }
+  .ds-vocab__k {
+    grid-row: auto;
+  }
+  .ds-vocab__note {
+    grid-column: 1;
+  }
+}

@@ -1,0 +1,598 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   Design System — baseline contract (brand-neutral)
+
+   Namespaced `--ds-*` deliberately so host design tokens (--background,
+   --foreground, --muted, --card, --sidebar-*, --chart-*) stay untouched.
+   Content surfaces (docs / changelog / blog / help) consume `--ds-*` only.
+
+   Role tokens here carry a neutral default so the system renders cleanly
+   with no theme applied; built-in theme values live in ds-themes.css and
+   themes/*.css.
+   ────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* ── Control heights ─────────────────────────────────────────────────────
+     Form fields and the page-header primary are 36px; toolbars (chips,
+     toolbar .ops-btn, toolbar DsSelect) are the compact 32px. rem, so they
+     follow the user's font size. On a coarse pointer (phone AND tablet) a toolbar control is
+     --ds-control-h-touch, a real 40px target with no invisible extension; form
+     fields keep the 44px phone floor. */
+  --ds-control-h: 2.25rem; /* 36 */
+  --ds-control-h-compact: 2rem; /* 32 */
+  --ds-control-h-touch: 2.5rem; /* 40: a TOOLBAR control on a coarse pointer */
+  --ds-touch-min: 2.75rem; /* 44: a CHROME-level target (nav row, header button); same value as the form-field phone floor. Dense/toolbar controls (also inside tables) keep --ds-control-h-touch (40) */
+
+  /* The mode, as an INHERITED value: DsSelect reads it for `color-scheme`. The
+     per-theme blocks in ds-themes.css declare it beside --ds-background, so it
+     travels with the palette (including on DsAppScope, which is not a
+     [data-ds-root]); this is only the themeless light default. */
+  --ds-color-scheme: light;
+
+  /* ── Type scale (00 §4) — INVARIANT across themes and profiles ──────────
+     A theme may change the face. It may not change these sizes.            */
+  --ds-eyebrow-size: 0.75rem; /* 12 */
+  --ds-eyebrow-lh: 1.4;
+  --ds-eyebrow-tracking: 0.12em;
+
+  --ds-meta-size: 0.8125rem; /* 13 */
+  --ds-meta-lh: 1.5;
+  --ds-meta-tracking: 0.04em;
+
+  --ds-caption-size: 0.8125rem; /* 13 */
+  --ds-caption-lh: 1.5;
+
+  --ds-body-sm-size: 0.875rem; /* 14 */
+  --ds-body-sm-lh: 1.6;
+
+  --ds-body-size: 1rem; /* 16 — floor for any reading surface */
+  --ds-body-lh: 1.75;
+
+  --ds-body-lg-size: 1.125rem; /* 18 — blog only (00 §7) */
+  --ds-body-lg-lh: 1.75;
+
+  --ds-dek-size: 1.1875rem; /* 19 */
+  --ds-dek-lh: 1.6;
+  --ds-dek-tracking: -0.005em;
+
+  --ds-h4-size: 1.125rem; /* 18 */
+  --ds-h4-lh: 1.4;
+
+  --ds-h3-size: 1.375rem; /* 22 */
+  --ds-h3-lh: 1.35;
+  --ds-h3-tracking: -0.01em;
+
+  --ds-h2-size: 1.75rem; /* 28 — display face */
+  --ds-h2-lh: 1.25;
+  --ds-h2-tracking: -0.01em;
+
+  /* Display weight. 400 by default, which is what the rule below has always
+     meant: "never faux-bold". A browser SYNTHESISING bold from a single-weight
+     face (Instrument Serif ships 400 only) is the thing that looks wrong.
+     A face that genuinely ships 800 — Geist Sans is variable 100-900 — is not
+     faux anything, and pinning it to 400 forbids a real typographic register
+     for no stated reason. A theme may raise this ONLY to a weight its display
+     face actually ships. tests/lib/ds-display-register.test.ts enforces it —
+     an earlier version of this comment claimed a check that did not exist, so
+     a theme could have set 700 on a 400-only face and nothing would fail. */
+  --ds-display-weight: 400;
+  /* Display style. `italic` is a real register for a serif display face, not
+     an emphasis. Tokenised beside the weight because both define the display
+     voice of a theme. */
+  --ds-display-style: normal;
+
+  /* ── ORNAMENT TOKENS ───────────────────────────────────────────────────
+     A theme may carry a visible device — a ruled ground, a band rule — and
+     these are how, under one rule: an ornament must be a CSS declaration
+     whose OFF state is a legal value. Every component always renders the
+     same DOM and always applies the token; a theme that does not want the
+     device sets the null value. That is what keeps ornaments out of the
+     components: no `if (theme === …)` anywhere, no per-theme code paths,
+     and these defaults leave all eight existing themes untouched.
+
+     An ornament may NOT add or remove a DOM element. If it needs an
+     element it is not an ornament, it is a component, and it belongs to
+     every theme or to none. */
+  --ds-ground-pattern: none; /* a ruled or dotted ground, painted by .ds-surface */
+  --ds-ground-pattern-size: auto;
+  --ds-band-rule: none; /* full-bleed hairline between article sections */
+  --ds-h1-size: 2.5rem; /* 40 — display face */
+  --ds-h1-lh: 1.15;
+  --ds-h1-tracking: -0.02em;
+
+  /* ── Page title + page gutter ───────────────────────────────────────────
+     ONE size for a workspace PAGE title (the page's h1): 28px at >=768, 24px
+     below (the media query right after this :root block). Semibold. It is
+     NOT --ds-h1/h2/h3-size, whose meaning (article headings) is unchanged,
+     and it is not the record header's title. The app workspaces' page gutter
+     (--page-gutter) is a host token and lives in the host's app/ds-tokens.css:
+     a package :root block carries --ds-* names only (the V4 census). */
+  --ds-page-title-size: 1.75rem; /* 28 */
+  --ds-page-title-weight: 600;
+  /* The weight of DISPLAY-FACE page titles (Brain, Analytics). Defaults to the page-title weight;
+     a theme whose display face is loaded at one weight sets THIS (never --ds-page-title-weight,
+     which sans titles — Ops, Settings, Studio — read and which stays 600 in every theme). */
+  --ds-page-title-display-weight: var(--ds-page-title-weight);
+
+  --ds-display-size: 3.25rem; /* 52 — hero only */
+  --ds-display-lh: 1.05;
+  --ds-display-tracking: -0.02em;
+
+  /* ── Measure and geometry (00 §6, 02 §2) ───────────────────────────────── */
+  --ds-measure-docs: 39.5rem; /* 632 — docs + help article */
+  --ds-measure-blog: 42.5rem; /* 680 — blog article */
+  --ds-measure-wide: 54.0625rem; /* 865 — reference w/ code panel only */
+  --ds-measure-hero: 68rem; /* 1088 — hubs, indexes */
+  --ds-sidebar-w: 16.5rem; /* 264 */
+  --ds-toc-w: 16.5rem; /* 264 */
+  --ds-shell-rail-w: 3rem; /* 48: the app-shell icon rail (44px hit area per row) */
+  --ds-shell-sheet-w: min(20rem, 85vw); /* the app-shell phone sheet */
+
+  --ds-header-h: 3.5rem; /* 56 */
+  --ds-tabrow-h: 3rem; /* 48 */
+  --ds-sticky-offset: 6.5rem; /* 104 = header + tabrow */
+  --ds-gutter: 1rem; /* 16 — mobile gutter, never less */
+  --ds-gutter-tablet: 2rem; /* 32 — 02 §4 */
+
+  /* Default measure; layouts override per surface. */
+  --ds-measure: var(--ds-measure-docs);
+
+  /* ── Rhythm (02 §3) — 8px baseline ─────────────────────────────────────── */
+  --ds-space-1: 0.25rem; /*  4 */
+  --ds-space-2: 0.5rem; /*  8 */
+  --ds-space-3: 0.75rem; /* 12 — heading → body */
+  --ds-space-4: 1rem; /* 16 — paragraph */
+  --ds-space-6: 1.5rem; /* 24 */
+  --ds-space-8: 2rem; /* 32 */
+  --ds-space-10: 2.5rem; /* 40 — body → next H2 */
+  --ds-space-12: 3rem; /* 48 — section band */
+  --ds-space-16: 4rem; /* 64 — hub section */
+
+  --ds-radius-sm: 0.5rem; /*  8 — chips, code */
+  --ds-radius-md: 0.75rem; /* 12 — cards */
+  --ds-radius-lg: 1rem; /* 16 — hero, image frames */
+
+  /* ── Typeface ROLES (00 §3) — themes assign the faces ──────────────────── */
+  --ds-font-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* ── Role tokens (00 §2) — neutral defaults, themes override ────────────
+     Contrast floors: foreground 7.0 · muted 4.5 · dim 3.0 · accent 4.5
+     Every theme MUST be measured against its own ground, on the LIGHTEST
+     surface the token can appear on — not just the page background.        */
+  --ds-background: #ffffff;
+  --ds-surface: #ffffff;
+  --ds-surface-strong: #f4f4f5;
+  --ds-hover: #ededef;
+  --ds-line: rgba(0, 0, 0, 0.12);
+  --ds-line-soft: rgba(0, 0, 0, 0.06);
+  /* Form-field border (WCAG 1.4.11, >=3:1 on background AND surface). --ds-line is a
+     prose hairline (~1.3:1) and must not draw a field boundary. Every theme block
+     in ds-themes.css restates this; tests/lib/ds-line-strong.test.ts enforces it. */
+  --ds-line-strong: #8b8b8b;
+
+  --ds-foreground: #18181b;
+  --ds-muted: #52525b;
+  --ds-dim: #6b6b73;
+
+  --ds-accent: #18181b;
+  --ds-accent-quiet: rgba(24, 24, 27, 0.08);
+  --ds-cta-fill: #18181b;
+  --ds-cta-label: #ffffff;
+  /* Brand accent (light). Mapped onto the CTA pair in the APP WORKSPACES ONLY
+     (components/shell/app-frame.css) — public CTAs keep --ds-cta-*. Defined
+     here so every theme family resolves a value; tests/lib/ds-brand-token
+     recomputes the ratios. */
+  --ds-brand: #b3501f; /* white label 5.14 */
+  --ds-on-brand: #ffffff;
+  --ds-brand-hover: #9a4419; /* white label 6.53 */
+  --ds-brand-quiet: color-mix(in oklab, var(--ds-brand) 10%, transparent);
+  --ds-link: var(--ds-foreground);
+  /* The ONE overlay elevation (shared PR 1, B7): menus, popovers, filter-chip
+     panels and sheets all read this, never their own literal. Light keeps the
+     standard elevation value; dark takes 0.5 (a
+     0.12 black shadow is invisible on a dark ground). Every overlay surface
+     also keeps a 1px --ds-line border, and nothing glows. */
+  --ds-shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.12);
+  /* Modal and sheet backdrop. Themeless: the same in every theme and mode. */
+  --ds-scrim: rgb(0 0 0 / 0.5);
+
+  /* ── Optional roles (console, docs-ui 0.8.0) ───────────────────────────
+     Six roles a theme MAY set. None is declared here, on purpose: a custom
+     property computes where it is declared, so `--ds-fill: var(--ds-surface)`
+     at :root would freeze :root's light #ffffff into every theme and mode. A
+     consumer reads each one with its alias as the var() fallback, which
+     resolves on the consumer's own element, so a theme that sets none of
+     them renders exactly as before:
+       --ds-fill                 var(--ds-fill, var(--ds-surface))      fields, tiles, secondary buttons
+       --ds-overlay              var(--ds-overlay, var(--ds-surface))   menus, popovers, panels
+       --ds-delta-up             var(--ds-delta-up, var(--ds-success))  change direction, up
+       --ds-delta-down           var(--ds-delta-down, var(--ds-danger)) change direction, down
+       --ds-product-accent       var(--ds-product-accent, var(--ds-accent))
+                                 which product; never status, never text
+       --ds-product-accent-label var(--ds-product-accent-label, var(--ds-cta-label))
+     Every theme root resets them (the :where() rule below this block), so a
+     theme nested inside one that sets them falls back to its own aliases. */
+
+  /* Code surface. A DARK code block on a light page is corpus-faithful —
+     Baseten, Ollama and OpenRouter all do it (#0B0C0E class of ground). So
+     these are not simply --ds-surface; they are their own roles, and a theme
+     may override them. Defaults are a flat neutral dark. */
+  --ds-code-bg: #0e1013;
+  --ds-code-text: #e8e6e1;
+  --ds-code-muted: #9a978f;
+  --ds-code-border: rgba(255, 255, 255, 0.1);
+
+  /* Semantic — CLOSED SET. No additions, ever (00 §2). */
+  --ds-success: #0f7a52;
+  --ds-warning: #8a5a00;
+  --ds-danger: #b3261e;
+  --ds-info: #1f5eb8;
+
+  /* Entity-type identity accents kept separate from the semantic status four:
+     non-text marks only (icon tile, tree marker, chip, graph fill), never
+     body text. Neutral entity categories stay on --ds-dim. */
+  --ds-type-decision: #7457ab; /* Decisions · indigo-violet · OKLCH H 298° */
+  --ds-type-decision-quiet: color-mix(in oklab, var(--ds-type-decision) 10%, var(--ds-background));
+  --ds-type-runbook: #607400; /* Runbooks · olive/chartreuse · OKLCH H 121° */
+  --ds-type-runbook-quiet: color-mix(in oklab, var(--ds-type-runbook) 10%, var(--ds-background));
+  --ds-type-pattern: #047692; /* Patterns · azure-cyan · OKLCH H 222° */
+  --ds-type-pattern-quiet: color-mix(in oklab, var(--ds-type-pattern) 10%, var(--ds-background));
+  --ds-type-idea: #9e4779; /* Product ideas · rose-magenta · OKLCH H 347° */
+  --ds-type-idea-quiet: color-mix(in oklab, var(--ds-type-idea) 10%, var(--ds-background));
+  --ds-type-client: #06797e; /* Clients · teal · OKLCH H 200° */
+  --ds-type-client-quiet: color-mix(in oklab, var(--ds-type-client) 10%, var(--ds-background));
+  --ds-type-concept: #8c4e96; /* Concepts · orchid · OKLCH H 322° */
+  --ds-type-concept-quiet: color-mix(in oklab, var(--ds-type-concept) 10%, var(--ds-background));
+  --ds-type-company: var(--ds-dim); /* neutral */
+  --ds-type-company-quiet: color-mix(in oklab, var(--ds-type-company) 10%, var(--ds-background));
+  --ds-type-person: var(--ds-dim); /* neutral */
+  --ds-type-person-quiet: color-mix(in oklab, var(--ds-type-person) 10%, var(--ds-background));
+  --ds-type-repo: var(--ds-dim); /* neutral */
+  --ds-type-repo-quiet: color-mix(in oklab, var(--ds-type-repo) 10%, var(--ds-background));
+}
+
+/* Every theme root restates the display-face title weight, so a non-serif theme nested
+   under a serif theme gets 600 back instead of inheriting 400. :where() keeps this at
+   zero specificity so any theme's own override wins in any import order. */
+:where([data-ds-theme]) {
+  --ds-page-title-display-weight: var(--ds-page-title-weight);
+}
+
+/* A NON-console theme root nested inside a console root (a theme switcher, a preview frame) must
+   not inherit what console declares, so this blanks console's roles there. It is bounded to
+   console's subtree on purpose: a host that sets a radius or an optional role (a product's
+   --ds-product-accent preset, say) on an ancestor of a theme root in a tree without console keeps
+   it reaching that root, as it did before 0.8.0. A console root nested in console is excluded too:
+   console declares every role below except the product accent pair itself, so blanking there would
+   only drop a host's product accent at every console DsScopeRoot inside a console app scope.
+   :where() keeps it at zero specificity, so a nested theme's own declarations still win in any
+   import order. */
+:where([data-ds-theme='console'] [data-ds-theme]:not([data-ds-theme='console'])) {
+  /* The optional roles above: `initial` is the guaranteed-invalid value, so a consumer's var()
+     fallback applies again inside the nested theme root unless that theme sets the role itself. */
+  --ds-fill: initial;
+  --ds-overlay: initial;
+  --ds-delta-up: initial;
+  --ds-delta-down: initial;
+  --ds-product-accent: initial;
+  --ds-product-accent-label: initial;
+  /* Console's shadcn --radius (themes/console.css); blanked so a theme nested in console falls
+     back to its own --ds-radius-md through the bridge rule's var() fallback. */
+  --ds-bridge-radius: initial;
+  /* No built-in theme but console sets a radius, so without this a theme nested inside console
+     would inherit console's 6px --ds-radius-sm. These restate the :root values above (pinned equal
+     by tests/lib/ds-console-roles-parity.test.ts); a theme that sets its own still wins. */
+  --ds-radius-sm: 0.5rem;
+  --ds-radius-md: 0.75rem;
+  --ds-radius-lg: 1rem;
+}
+
+/* The ONE breakpoint on both tokens (768 = the shell's phone line). */
+@media (max-width: 767px) {
+  :root {
+    --ds-page-title-size: 1.5rem; /* 24 */
+  }
+}
+
+/* Brand accent (dark). The host writes data-ds-mode on <html>, so this reaches
+   every surface incl. the app scope; the neutral dark block in ds-themes.css
+   restates the same values on the theme element. */
+[data-ds-mode='dark'] {
+  --ds-brand: #f6ad55; /* #1a202c label 8.57 */
+  --ds-on-brand: #1a202c;
+  --ds-brand-hover: #f8bd73; /* #1a202c label 9.73 */
+  --ds-brand-quiet: color-mix(in oklab, var(--ds-brand) 14%, transparent);
+  --ds-shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+/* A light scope nested under a dark host takes the light overlay shadow back: the
+   elevation follows the scope's own mode. Dark-only themes (ink, press) never receive
+   light mode when mounted inside DsThemeScope. */
+[data-ds-mode='dark'] [data-ds-mode='light'] {
+  --ds-shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+/* Expose to Tailwind v4 utilities without disturbing the existing @theme. */
+
+/* ── Primitives (00 §4, §5) ────────────────────────────────────────────────
+   Scoped to .ds-surface so they never leak into Studio or existing routes. */
+
+.ds-surface {
+  background-color: var(--ds-background);
+  /* `none` for seven of eight themes, so this is inert unless a theme opts
+     in. background-color and background-image are set separately so the
+     pattern composites OVER the ground rather than replacing it. */
+  background-image: var(--ds-ground-pattern);
+  background-size: var(--ds-ground-pattern-size);
+  color: var(--ds-foreground);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-body-size);
+  line-height: var(--ds-body-lh);
+}
+
+.ds-surface .ds-eyebrow {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-eyebrow-size);
+  line-height: var(--ds-eyebrow-lh);
+  letter-spacing: var(--ds-eyebrow-tracking);
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--ds-accent); /* one of the three permitted accent slots */
+}
+
+.ds-surface .ds-meta {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-meta-lh);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-muted);
+}
+
+.ds-surface .ds-dek {
+  font-size: var(--ds-dek-size);
+  line-height: var(--ds-dek-lh);
+  letter-spacing: var(--ds-dek-tracking);
+  color: var(--ds-muted);
+  max-width: var(--ds-measure);
+}
+
+/* Scoped to ARTICLE CONTENT, not to every heading inside .ds-surface.
+
+   These are element selectors in unlayered CSS, so they beat any Tailwind
+   utility regardless of specificity. Once DsSiteShell began wrapping the
+   legacy page bodies, that meant a label written as `h2.text-sm` — "On this
+   page", "Share this post", "Verdict", the blog sidebar's "Categories" —
+   rendered at the 28px section-heading size. Measured: "On this page" at
+   28px inside a 161px rail.
+
+   Article content lives in .ds-article (DsShell) or .ds-page-header. Chrome
+   and labels live outside both and keep the size their utility class asks
+   for. Legacy .prose bodies keep Tailwind's heading scale and get DS
+   COLOURS instead — see the prose rebinding below. */
+.ds-article h1,
+.ds-page-header h1 {
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-h1-size);
+  line-height: var(--ds-h1-lh);
+  letter-spacing: var(--ds-h1-tracking);
+  font-weight: var(--ds-display-weight);
+  font-style: var(--ds-display-style);
+}
+
+/* A full-bleed hairline above each section. `none` for every theme but
+   press, so this rule is inert elsewhere — the band is an ornament token,
+   not a component. */
+.ds-article h2:where(:not([class])),
+.ds-article h2:where(.ds-step__title) {
+  border-top: var(--ds-band-rule);
+  padding-top: var(--ds-band-rule-gap, 0);
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-h2-size);
+  line-height: var(--ds-h2-lh);
+  letter-spacing: var(--ds-h2-tracking);
+  font-weight: var(--ds-display-weight);
+  font-style: var(--ds-display-style);
+  margin-top: var(--ds-space-10); /* headings own space above, not below */
+  margin-bottom: var(--ds-space-3);
+}
+
+.ds-article h3:where(:not([class])),
+.ds-article h3:where(.ds-step__title) {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-h3-size);
+  line-height: var(--ds-h3-lh);
+  letter-spacing: var(--ds-h3-tracking);
+  font-weight: 600;
+  margin-top: var(--ds-space-6);
+  margin-bottom: var(--ds-space-2);
+}
+
+.ds-article h4:where(:not([class])) {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-h4-size);
+  line-height: var(--ds-h4-lh);
+  font-weight: 600;
+}
+
+/* The measure caps prose BLOCKS, not the container. Capping .ds-article
+   itself made the 02 §5 escape hatches (figure / code / hero) impossible —
+   they were clamped to the measure and silently did nothing. */
+.ds-surface p {
+  margin-bottom: var(--ds-space-4);
+}
+
+/* DENYLIST, not an allowlist. The first version listed tags
+   (p, h1..h4, ul, ol, blockquote, dl) and therefore missed:
+     · every block-level MDX component, which renders as a <div> — callouts
+       measured 968px against a 632px measure
+     · the h1, because DsPageHeader wraps it in a <header>, so it was not a
+       direct child
+   Capping everything except the declared escape hatches (02 §5) cannot
+   develop that class of hole again. */
+.ds-article > *:not(.ds-bleed-figure):not(.ds-bleed-code):not(.ds-bleed-hero),
+.ds-page-header > * {
+  max-width: var(--ds-measure);
+}
+/* The table hatch (02 §5, see ds-layout.css): four or more columns may use
+   the wide measure. max() so a surface whose own measure is already wider
+   (a hub, 1088) never shrinks a table. Same specificity plus source order
+   would be fragile, so this matches one class more than the cap above. */
+.ds-surface .ds-article > :is(table, .ds-table-wrap):has(tr > :nth-child(4)):not(.ds-bleed-hero) {
+  max-width: max(var(--ds-measure), var(--ds-measure-wide));
+}
+
+/* Tailwind's preflight strips list markers. Content surfaces render authored
+   Markdown, where a numbered list losing its numbers destroys the meaning of
+   a procedure — every help article is a numbered sequence. */
+/* Prose lists only: authored Markdown emits bare <ul>/<ol> elements without
+   classes; component lists carry classes and navigation/UI containers (nav,
+   aside, header, footer, form) are excluded via :where() without raising
+   selector specificity. */
+.ds-article :is(ol, ul):not([class]):where(:not(:is(nav, aside, header, footer, form) *)) {
+  padding-left: var(--ds-space-6);
+}
+.ds-article ol:not([class]):where(:not(:is(nav, aside, header, footer, form) *)) {
+  list-style: decimal;
+}
+.ds-article ul:not([class]):where(:not(:is(nav, aside, header, footer, form) *)) {
+  list-style: disc;
+}
+.ds-article :is(ol, ul):not([class]):where(:not(:is(nav, aside, header, footer, form) *)) > li {
+  margin-bottom: var(--ds-space-2);
+}
+.ds-article
+  :is(ol, ul):not([class]):where(:not(:is(nav, aside, header, footer, form) *))
+  > li::marker {
+  color: var(--ds-muted);
+}
+
+.ds-surface h1 {
+  margin-bottom: var(--ds-space-3);
+}
+
+/* Links are neutral and underlined — NEVER accent-coloured (00 §5).
+   Held on all 13 sites in the study.
+
+   Scoped to anchors inside PROSE BLOCKS, not to every anchor in a surface.
+   A blanket `.ds-surface a` rule overrode shadcn's `text-primary-foreground`
+   and rendered <Button asChild><a> with label and fill the same colour (1:1,
+   invisible). An earlier fix here excluded `[data-slot]` — but this repo's
+   button.tsx predates that convention and sets no data-slot, so the
+   exclusion silently did nothing. Prose scoping does not depend on component
+   internals and cannot regress the same way.
+
+   Navigation anchors (sidebar, header, cards) are deliberately NOT matched:
+   nav links are not prose links and should not be underlined.
+
+   And only BARE anchors (`:not([class])`), the same structural key the prose
+   list rule uses. `a:not(.ds-unstyled)` made every component opt out by name;
+   ones that forgot (a button-styled <Link> in a list row) got --ds-link as
+   their text colour, which in dark mode equals the button fill: the SEO
+   "Needs you" Open buttons rendered invisible. Authored Markdown emits a bare
+   <a>; a component anchor always carries a class. The h2–h4 heading
+   rules above key on the same property for the same reason (a classed
+   component heading kept being resized to the 28px prose h2) — through
+   `:where()`, so they keep their old (0,1,1) weight and later same-weight
+   overrides such as `.ds-help-section__head h2` still win. Two classed elements
+   opt back in on purpose: DsSteps' h2/h3 step titles (documented to take the
+   heading scale) and GFM footnote back-links (remark-gfm gives them a class).
+   Guard: tests/lib/ds-prose-scope.test.ts. */
+.ds-article
+  :is(p, li, blockquote, td, dd, figcaption)
+  a:not([class]):where(:not(:is(nav, aside, header, footer, form) *)),
+.ds-article a[data-footnote-backref]:where(:not(:is(nav, aside, header, footer, form) *)) {
+  color: var(--ds-link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+/* globals.css declares `:not(pre) > code` AFTER these imports, at equal
+   specificity, and paints inline code rose #9f1239 — a fifth hue the closed
+   palette does not allow. Match its shape with the .ds-surface prefix so the
+   design system wins inside content surfaces only. */
+.ds-surface :not(pre) > code {
+  font-family: var(--ds-font-mono);
+  font-size: 0.9em;
+  color: var(--ds-foreground);
+  background: var(--ds-surface-strong);
+  border: 1px solid var(--ds-line-soft);
+  border-radius: var(--ds-radius-sm);
+  padding: 0.1em 0.35em;
+  font-weight: 400;
+}
+
+.ds-surface pre {
+  font-family: var(--ds-font-mono);
+}
+
+/* ── Dark semantic values ──────────────────────────────────────────────────
+   The four semantic tokens above are tuned for light grounds. On dark they
+   measured 2.24-3.48 against background/surface/surface-strong/hover — all
+   sixteen pairings below 4.5, danger below even the 3.0 floor, while
+   `text-destructive` is used three times in components/ui.
+
+   One shared dark set, verified >= 4.5 on the lightest ground of ALL dark
+   themes (neutral-dark #22262b, ink #26262b — on ink they measure
+   4.62 / 4.65 / 4.65 / 4.73).                                              */
+
+/* Also applied on the scope root, because portals mount in its container,
+   outside .ds-surface. The ancestor-descendant line carries
+   `:not([data-ds-mode='light'])` so a nested scope root setting its own
+   light mode beneath a dark host is not overridden. */
+[data-ds-mode='dark'] .ds-surface,
+[data-ds-theme='ink'] .ds-surface,
+[data-ds-theme='press'] .ds-surface,
+[data-ds-theme='ink'].ds-surface,
+[data-ds-theme='press'].ds-surface,
+[data-ds-mode='dark'] [data-ds-root]:not([data-ds-mode='light']),
+[data-ds-root][data-ds-mode='dark'],
+[data-ds-root][data-ds-theme='press'],
+[data-ds-root][data-ds-theme='ink'] {
+  --ds-success: #4d9d7f; /* worst 4.50 */
+  --ds-warning: #ac8a4a; /* worst 4.53 */
+  --ds-danger: #cf7671; /* worst 4.53 */
+  --ds-info: #6792cf; /* worst 4.60 */
+
+  /* Dark entity-type identity accents. */
+  --ds-type-decision: #b093ed;
+  --ds-type-decision-quiet: color-mix(in oklab, var(--ds-type-decision) 10%, var(--ds-background));
+  --ds-type-runbook: #9ab24e;
+  --ds-type-runbook-quiet: color-mix(in oklab, var(--ds-type-runbook) 10%, var(--ds-background));
+  --ds-type-pattern: #1ab7e0;
+  --ds-type-pattern-quiet: color-mix(in oklab, var(--ds-type-pattern) 10%, var(--ds-background));
+  --ds-type-idea: #e183b6;
+  --ds-type-idea-quiet: color-mix(in oklab, var(--ds-type-idea) 10%, var(--ds-background));
+  --ds-type-client: #0cbdc4;
+  --ds-type-client-quiet: color-mix(in oklab, var(--ds-type-client) 10%, var(--ds-background));
+  --ds-type-concept: #cc89d6;
+  --ds-type-concept-quiet: color-mix(in oklab, var(--ds-type-concept) 10%, var(--ds-background));
+  --ds-type-company: var(--ds-dim);
+  --ds-type-company-quiet: color-mix(in oklab, var(--ds-type-company) 10%, var(--ds-background));
+  --ds-type-person: var(--ds-dim);
+  --ds-type-person-quiet: color-mix(in oklab, var(--ds-type-person) 10%, var(--ds-background));
+  --ds-type-repo: var(--ds-dim);
+  --ds-type-repo-quiet: color-mix(in oklab, var(--ds-type-repo) 10%, var(--ds-background));
+}
+
+/* Nested light-under-dark restatement: when an explicit light scope root for
+   neutral, mono, or a themeless root sits beneath a dark ancestor, restore
+   the :root light semantic tones without touching dark-only themes. */
+[data-ds-mode='dark']
+  [data-ds-root][data-ds-mode='light']:is(
+    [data-ds-theme='neutral'],
+    [data-ds-theme='mono'],
+    :not([data-ds-theme])
+  ),
+[data-ds-mode='dark']
+  [data-ds-root][data-ds-mode='light']:is(
+    [data-ds-theme='neutral'],
+    [data-ds-theme='mono'],
+    :not([data-ds-theme])
+  )
+  .ds-surface {
+  --ds-success: #0f7a52;
+  --ds-warning: #8a5a00;
+  --ds-danger: #b3261e;
+  --ds-info: #1f5eb8;
+}

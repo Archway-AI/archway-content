@@ -1,0 +1,138 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   Design System — DsSelect
+
+   Component: components/ds/DsSelect.tsx   Plan: PR 2a, shared-pr2-ds-controls
+   Pins:      tests/lib/ds-select.test.ts (CSS)  tests/e2e/ds-select.spec.js
+
+   A STYLED NATIVE <select>: the closed control gets DS chrome, the OPEN
+   option list stays OS-drawn. Native keyboard, type-ahead, screen-reader and
+   form behaviour come for free.
+
+   Heights are min-height in rem (so they scale with the user's font size):
+   --ds-control-h (2.25rem, form fields, the default) and
+   --ds-control-h-compact (2rem, toolbars). Both tokens live in ds-tokens.css.
+
+   Nothing else in the app may paint chrome on a `select` tag: an element-
+   selector rule such as `.an-field select` out-specifies `.ds-select` and
+   would silently keep the old look (tests/lib/ds-select.test.ts guards it).
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* In the components layer: any unlayered caller rule (the phone `display:
+   none` on .ops-record-head__field) AND any Tailwind utility (`contents`,
+   `flex`) wins over it, whatever the import order. */
+@layer components {
+  .ds-select-field {
+    display: grid;
+    gap: 0.25rem;
+  }
+}
+.ds-select__label {
+  font-size: var(--ds-meta-size);
+  color: var(--ds-muted);
+}
+
+.ds-select__wrap {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.ds-select__wrap[data-block] {
+  display: block;
+}
+
+.ds-select {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-height: var(--ds-control-h);
+  margin: 0;
+  /* The right padding clears the chevron. */
+  padding: 0 2rem 0 0.625rem;
+  border: 1px solid var(--ds-line-strong);
+  border-radius: var(--ds-radius-sm);
+  background-color: var(--ds-background);
+  color: var(--ds-foreground);
+  font: inherit;
+  font-size: var(--ds-body-sm-size);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  /* Follows the DS mode (see below), so the OS option list is readable in dark. */
+  color-scheme: var(--ds-color-scheme, light);
+}
+.ds-select[data-size='compact'] {
+  min-height: var(--ds-control-h-compact);
+  font-size: var(--ds-meta-size);
+}
+.ds-select:hover:not(:disabled) {
+  background-color: var(--ds-hover);
+}
+.ds-select:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+.ds-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ds-select[aria-invalid='true'] {
+  border-color: var(--ds-danger);
+}
+
+.ds-select__chevron {
+  position: absolute;
+  top: 50%;
+  right: 0.625rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  transform: translateY(-50%);
+  color: var(--ds-muted);
+  fill: currentColor;
+  pointer-events: none;
+}
+.ds-select:disabled ~ .ds-select__chevron {
+  opacity: 0.55;
+}
+
+/* ── color-scheme from the DS mode ──────────────────────────────────────────
+   `.ds-select` reads the inherited --ds-color-scheme (ds-tokens.css: light at
+   :root, dark in the shared dark set, light again in the explicit-light-under-
+   dark restatement). Inheritance, not a second selector list, so the nearest
+   scope root wins and there is no specificity race with those guards. */
+
+/* Touch: a coarse pointer (phone AND tablet) gets the 40px target, at every
+   width and whatever the size. A compact (toolbar) select stays at 40 there;
+   only the default (form-field) size takes the 44px phone floor below. */
+@media (pointer: coarse) {
+  .ds-select,
+  .ds-select[data-size='compact'] {
+    min-height: var(--ds-control-h-touch);
+  }
+}
+
+/* Phone: restate the app touch floor (ds-layout.css `.ds-surface select`,
+   2.75rem under 768px) for the DEFAULT (form-field) size only. Without this the
+   0,2,0 `.ds-select` rule would beat that 0,1,1 floor. Compact is a toolbar
+   control: it keeps 2rem on a fine pointer and 40px on a coarse one. */
+@media (max-width: 767px) {
+  .ds-surface .ds-select:not([data-size='compact']) {
+    min-height: 2.75rem;
+  }
+}
+
+/* Forced colors: the OS paints the control, so give it back its native
+   appearance (and its own arrow). */
+@media (forced-colors: active) {
+  .ds-select {
+    appearance: auto;
+    -webkit-appearance: menulist;
+    padding-right: 0.625rem;
+  }
+  .ds-select__chevron {
+    display: none;
+  }
+}

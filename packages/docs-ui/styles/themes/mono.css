@@ -1,0 +1,47 @@
+[data-ds-theme='mono'] {
+  --ds-background: #ffffff;
+  --ds-color-scheme: light;
+  --ds-surface: #ffffff;
+  --ds-surface-strong: #fafafa;
+  --ds-hover: #f2f2f2;
+  --ds-line: #eaeaea;
+  --ds-line-soft: rgba(0, 0, 0, 0.05);
+  --ds-line-strong: #8f8f8f;
+
+  --ds-foreground: #171717;
+  --ds-muted: #4d4d4d;
+  --ds-dim: #6d6d6d;
+
+  --ds-accent: #0064e2;
+  --ds-accent-quiet: color-mix(in oklab, #0064e2 8%, transparent);
+  --ds-cta-fill: #171717;
+  --ds-cta-label: #ffffff;
+  --ds-link: var(--ds-foreground);
+
+  --ds-font-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-ds-mode='dark'] [data-ds-theme='mono']:not([data-ds-mode='light']),
+[data-ds-theme='mono'][data-ds-mode='dark'] {
+  --ds-background: #0a0a0a;
+  --ds-color-scheme: dark;
+  --ds-surface: #111111;
+  --ds-surface-strong: #1a1a1a;
+  --ds-hover: #1f1f1f;
+  --ds-line: #2e2e2e;
+  --ds-line-soft: rgba(255, 255, 255, 0.06);
+  --ds-line-strong: #8f8f8f;
+
+  --ds-foreground: #ededed;
+  --ds-muted: #a1a1a1;
+  --ds-dim: #8f8f8f;
+
+  --ds-accent: #3291ff;
+  --ds-accent-quiet: color-mix(in oklab, #3291ff 12%, transparent);
+  --ds-cta-fill: #ededed;
+  --ds-cta-label: #0a0a0a;
+
+  color-scheme: dark;
+}

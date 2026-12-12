@@ -1,0 +1,29 @@
+[data-ds-theme='paper'] {
+  --ds-background: #efece5;
+  --ds-color-scheme: light;
+  --ds-surface: #f5f3ee;
+  --ds-surface-strong: #e7e3da;
+  --ds-hover: #e2ded4;
+  --ds-line: #e2ded4;
+  --ds-line-soft: rgba(21, 20, 15, 0.06);
+  --ds-line-strong: #827f7a;
+
+  --ds-foreground: #15140f;
+  --ds-muted: #55534a;
+  --ds-dim: #6f6c60;
+
+  --ds-accent: #5b2ba3;
+  --ds-accent-quiet: color-mix(in oklab, #8839ef 10%, transparent);
+  --ds-cta-fill: #8839ef;
+  --ds-cta-label: #ffffff;
+  --ds-link: var(--ds-foreground);
+
+  --ds-success: #0d6e4a;
+  --ds-warning: #7d5100;
+  --ds-danger: #b3261e;
+  --ds-info: #1f5eb8;
+
+  --ds-font-display: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}

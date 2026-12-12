@@ -1,0 +1,288 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   Design System — figures (diagram-as-illustration)
+
+   Components: components/ds/figures/*.tsx   Doc: content/docs/figures.mdx
+
+   Colour: role tokens ONLY. Figures are drawn in foreground / muted / dim
+   and the surface set; no accent, no semantic tone, no hex. The one focal
+   treatment is INVERSION (foreground fill, background text), which stays
+   greyscale on every theme and needs no fourth accent slot (00 §5).
+
+   Contrast (worst case across every theme in DS_THEMES, measured on the
+   figure's own ground --ds-surface-strong and the node fill --ds-surface,
+   with the model in tests/lib/ds-theme-contrast.test.ts):
+     label   --ds-foreground   ≥ 9.6    (floor 7.0 as text)
+     sub     --ds-muted        ≥ 5.0    (floor 4.5)
+     edge    --ds-muted stroke ≥ 5.0    (floor 3.0 non-text)
+     dashed  --ds-dim stroke   ≥ 3.08   (floor 3.0 non-text)
+
+   Motion is CSS only and lives entirely inside the reduced-motion guard at
+   the bottom. Outside that block every element is in its FINAL state, so
+   with no JS, under `prefers-reduced-motion: reduce`, in print, or before
+   the IntersectionObserver fires, the figure is complete and static.
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* ── Root and responsive swap ─────────────────────────────────────────── */
+
+.ds-fig {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ds-fig__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: var(--ds-fig-w);
+  margin-inline: auto;
+  font-family: var(--ds-font-sans);
+  overflow: visible;
+}
+
+.ds-fig__svg--narrow {
+  display: none;
+}
+
+/* Wide/narrow swap. The breakpoint class is chosen per figure from the wide
+   layout's natural width (figure-core.tsx swapBreakpoint), so a short flow
+   never swaps and a long one swaps early enough that 13px labels never
+   render below ~10px. The narrow layout is ≤360 units wide and renders at
+   ≥0.9 scale in a 326px stage (390px viewport). */
+@container (max-width: 479px) {
+  .ds-fig--swap-480 .ds-fig__svg--wide,
+  .ds-fig--swap-640 .ds-fig__svg--wide,
+  .ds-fig--swap-800 .ds-fig__svg--wide {
+    display: none;
+  }
+  .ds-fig--swap-480 .ds-fig__svg--narrow,
+  .ds-fig--swap-640 .ds-fig__svg--narrow,
+  .ds-fig--swap-800 .ds-fig__svg--narrow {
+    display: block;
+  }
+}
+@container (min-width: 480px) and (max-width: 639px) {
+  .ds-fig--swap-640 .ds-fig__svg--wide,
+  .ds-fig--swap-800 .ds-fig__svg--wide {
+    display: none;
+  }
+  .ds-fig--swap-640 .ds-fig__svg--narrow,
+  .ds-fig--swap-800 .ds-fig__svg--narrow {
+    display: block;
+  }
+}
+@container (min-width: 640px) and (max-width: 799px) {
+  .ds-fig--swap-800 .ds-fig__svg--wide {
+    display: none;
+  }
+  .ds-fig--swap-800 .ds-fig__svg--narrow {
+    display: block;
+  }
+}
+
+/* direction="vertical": the narrow layout is the only layout. */
+.ds-fig--narrow-only .ds-fig__svg--narrow {
+  display: block;
+}
+
+/* ── Nodes ────────────────────────────────────────────────────────────── */
+
+.ds-fig__node {
+  fill: var(--ds-surface);
+  stroke: var(--ds-muted);
+  stroke-width: 1.5;
+}
+
+.ds-fig__label {
+  fill: var(--ds-foreground);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+.ds-fig__sub {
+  fill: var(--ds-muted);
+  font-weight: 400;
+}
+
+/* Focal node: inverted, not accented. */
+.ds-fig__box--emphasis .ds-fig__node {
+  fill: var(--ds-foreground);
+  stroke: var(--ds-foreground);
+}
+.ds-fig__box--emphasis .ds-fig__label {
+  fill: var(--ds-background);
+}
+.ds-fig__box--emphasis .ds-fig__sub {
+  fill: var(--ds-background);
+  opacity: 0.78; /* ≥ 7.0 × 0.78 ≈ 5.4 on the darkest foreground; measured 5.9+ */
+}
+
+/* Compare gap row: "no step here". Dashed, dim, no fill. */
+.ds-fig__ghost .ds-fig__node {
+  fill: none;
+  stroke: var(--ds-dim);
+  stroke-dasharray: 4 4;
+}
+
+/* Pipeline step numbers and compare column titles: meta voice. */
+.ds-fig__num,
+.ds-fig__title {
+  fill: var(--ds-muted);
+  font-family: var(--ds-font-mono);
+  letter-spacing: 0.08em;
+}
+
+/* ── Connectors ───────────────────────────────────────────────────────── */
+
+.ds-fig__edge {
+  fill: none;
+  stroke: var(--ds-muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ds-fig__edge--dashed {
+  stroke: var(--ds-dim);
+  stroke-dasharray: 0.02 0.015; /* pathLength is 1 */
+}
+
+.ds-fig__arrow {
+  fill: var(--ds-muted);
+  stroke: none;
+}
+
+.ds-fig__edge-pill {
+  fill: var(--ds-surface-strong); /* the Frame stage — masks the line */
+}
+
+.ds-fig__edge-text {
+  fill: var(--ds-muted);
+  font-family: var(--ds-font-mono);
+  letter-spacing: 0.02em;
+}
+
+/* The travelling dot exists only while a motion pass is running. */
+.ds-fig__dot {
+  fill: var(--ds-foreground);
+  opacity: 0;
+  offset-rotate: 0deg;
+}
+
+/* ── Motion ───────────────────────────────────────────────────────────────
+   Everything below is additive and gated twice: on this media query and on
+   data-motion-state, which only the IntersectionObserver sets (and never
+   under reduce). `animation-fill-mode: both` holds the first keyframe
+   through the stagger delay and the last one after — so mid-sequence the
+   not-yet-drawn parts are hidden, and after the pass the figure is exactly
+   its static self. Leaving the viewport drops the attribute, which removes
+   the animations and snaps the figure to static. */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Connectors draw themselves. */
+  .ds-fig[data-motion-state='playing'] .ds-fig__edge--draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: ds-fig-draw 520ms cubic-bezier(0.4, 0, 0.2, 1) both;
+    animation-delay: var(--ds-fig-delay, 0ms);
+  }
+  .ds-fig[data-motion-state='playing'] .ds-fig__edge--dashed {
+    animation: ds-fig-fade 320ms ease-out both;
+    animation-delay: calc(var(--ds-fig-delay, 0ms) + 200ms);
+  }
+  .ds-fig[data-motion-state='playing'] .ds-fig__arrow,
+  .ds-fig[data-motion-state='playing'] .ds-fig__edge-label {
+    animation: ds-fig-fade 180ms ease-out both;
+    animation-delay: calc(var(--ds-fig-delay, 0ms) + 440ms);
+  }
+
+  /* One dot per connector, once, after its line has landed. */
+  .ds-fig--flow[data-motion-state='playing'] .ds-fig__dot {
+    animation: ds-fig-travel 820ms linear both;
+    animation-delay: calc(var(--ds-fig-delay, 0ms) + 620ms);
+  }
+  .ds-fig--flow[data-motion='loop'][data-motion-state='playing'] .ds-fig__dot {
+    animation-iteration-count: infinite;
+    animation-delay: calc(var(--ds-fig-delay, 0ms) + 620ms);
+  }
+
+  /* Pipeline: stages highlight in sequence. */
+  .ds-fig--pipeline[data-motion-state='playing']
+    .ds-fig__stage:not(.ds-fig__box--emphasis)
+    .ds-fig__node {
+    animation: ds-fig-stage 640ms ease-in-out both;
+    animation-delay: var(--ds-fig-delay, 0ms);
+  }
+  .ds-fig--pipeline[data-motion='loop'][data-motion-state='playing']
+    .ds-fig__stage:not(.ds-fig__box--emphasis)
+    .ds-fig__node {
+    animation-iteration-count: infinite;
+  }
+
+  /* Layers settle in from the bottom. */
+  .ds-fig--layer[data-motion-state='playing'] .ds-fig__plane {
+    animation: ds-fig-rise 420ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation-delay: var(--ds-fig-delay, 0ms);
+  }
+
+  /* Compare: the differing steps arrive after the shared structure. */
+  .ds-fig--compare[data-motion-state='playing'] .ds-fig__differs {
+    animation: ds-fig-rise 420ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation-delay: var(--ds-fig-delay, 0ms);
+  }
+}
+
+@keyframes ds-fig-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ds-fig-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ds-fig-travel {
+  0% {
+    opacity: 0;
+    offset-distance: 0%;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    offset-distance: 100%;
+  }
+}
+@keyframes ds-fig-stage {
+  0% {
+    fill: var(--ds-surface);
+    stroke: var(--ds-muted);
+  }
+  45% {
+    fill: var(--ds-hover);
+    stroke: var(--ds-foreground);
+  }
+  100% {
+    fill: var(--ds-surface);
+    stroke: var(--ds-muted);
+  }
+}
+@keyframes ds-fig-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

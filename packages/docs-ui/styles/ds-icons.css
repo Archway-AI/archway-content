@@ -1,0 +1,251 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   Design System — iconography
+
+   Registry and rules: lib/ds-icons.ts. Primitive: components/ds/DsIcon.tsx.
+   Documented: content/docs/visual-vocabulary.mdx.
+
+   The component writes two custom properties per icon:
+     --ds-icon-px      the box, from the closed size scale (14/16/20/24/32)
+     --ds-icon-stroke  the stroke in PIXELS (1.5 to 24px, 1.75 at 32px)
+
+   This file turns them into geometry. lucide glyphs are drawn on a 24-unit
+   grid, so a pixel stroke becomes  stroke-width = px * 24 / box. The CSS
+   property beats lucide's stroke-width="2" presentation attribute, which is
+   the whole point: lucide's default is 2px at 24 and 1.33px at 16 — heavy
+   where it should be light and light where it should be heavy.
+
+   Colour is never set here except for the closed semantic tones. An icon is
+   currentColor; its context colours it.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.ds-icon[data-ds-icon-size] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--ds-icon-px) * 1px);
+  height: calc(var(--ds-icon-px) * 1px);
+  /* Sits on the text baseline like a glyph, not a block. */
+  vertical-align: -0.125em;
+  color: currentColor;
+}
+
+.ds-icon[data-ds-icon-size] > svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: calc(var(--ds-icon-stroke) * 24 / var(--ds-icon-px));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Semantic tones — the closed set. Same selectors ds-components.css already
+   uses for the mdx <Icon>, restated so this file stands alone.
+
+   ds-tokens.css has a Callout rebind on the bare attribute selector
+   `.ds-surface [data-ds-tone]` that paints a 10% tint, a left border and a
+   radius with !important — written for callouts, but it also matched every
+   toned ICON span (this one and the mdx <Icon>), turning a 16px glyph into
+   a tinted chip whose tone then measured 3.92:1 against its own tint. The
+   icon is a glyph, not a block: undone here at higher specificity, and the
+   glyph goes back to being measured against the page. */
+.ds-surface .ds-icon[data-ds-tone] {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0;
+}
+.ds-icon[data-ds-tone='success'] {
+  color: var(--ds-success);
+}
+.ds-icon[data-ds-tone='warning'] {
+  color: var(--ds-warning);
+}
+.ds-icon[data-ds-tone='danger'] {
+  color: var(--ds-danger);
+}
+.ds-icon[data-ds-tone='info'] {
+  color: var(--ds-info);
+}
+
+/* Unknown concept — development only (production renders nothing). A dashed
+   box the size the icon would have been, with a ? in it: visible in a
+   screenshot, harmless in layout. */
+.ds-icon--unknown {
+  border: 1px dashed var(--ds-danger);
+  border-radius: 2px;
+  color: var(--ds-danger);
+  font-family: var(--ds-font-mono);
+  font-size: calc(var(--ds-icon-px) * 0.6px);
+  line-height: 1;
+}
+
+/* ── Normalise the glyphs other components draw ────────────────────────────
+   DsCallout renders lucide at 16 with stroke-width 2 (1.33px effective) and
+   the mdx Card at 20 with 1.75 (1.46px). Both are brought to the system's
+   1.5px so one page has one optical weight. Selectors only, no component
+   edits: attr = 1.5 * 24 / box. */
+.ds-surface .ds-callout__head > svg {
+  stroke-width: 2.25; /* 16px box */
+}
+.ds-surface .ds-mcard__icon > svg {
+  stroke-width: 1.8; /* 20px box */
+}
+.ds-surface .ds-mcard__arrow {
+  stroke-width: 2.25; /* 16px box */
+}
+
+/* ── Hub cards ─────────────────────────────────────────────────────────────
+   ds-layout.css paints .ds-card__icon in --ds-accent. That is a fourth
+   accent slot and 00 §5 allows three, so the routing icon is FOREGROUND —
+   the same colour as the title it stands for, and it clears 7:1 on every
+   theme's card ground without a separate measurement. Specificity (0,2,0)
+   beats the (0,1,0) rule without touching that file. */
+.ds-cards .ds-card__icon {
+  color: var(--ds-foreground);
+  /* Centre on the first line of a 16/1.75 title: (28 - 24) / 2. */
+  margin-top: 0.125rem;
+}
+.ds-cards[data-ds-icon-size='md'] .ds-card__icon {
+  margin-top: 0.25rem; /* (28 - 20) / 2 */
+}
+
+/* A rows card with an icon is a dub.co/help category row: wider gap so the
+   glyph reads as a column, not a bullet. */
+.ds-cards[data-ds-card-layout='rows'][data-ds-icons] .ds-card__link {
+  gap: var(--ds-space-4);
+}
+
+/* ── Tile — a framed ground for a routing glyph ────────────────────────────
+   40px for lg (category mark, hub row), 48px for xl (intent tile). The
+   glyph stays foreground; the tile is --ds-surface-strong with a hairline,
+   which is the card ground itself when it sits on the page and the page
+   ground when it sits on a card. */
+.ds-icon-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface-strong);
+  border: 1px solid var(--ds-line);
+  color: var(--ds-foreground);
+}
+.ds-icon-tile[data-ds-icon-size='xl'] {
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--ds-radius-md);
+}
+.ds-card__link .ds-icon-tile {
+  background: var(--ds-background);
+}
+
+/* Category page: the mark above the eyebrow repeats the glyph the reader
+   just chose on the hub, so the two pages read as one journey. */
+.ds-category-mark {
+  display: flex;
+  margin-bottom: var(--ds-space-3);
+}
+
+/* ── Documentation surfaces (content/docs/visual-vocabulary.mdx) ───────────────── */
+
+.ds-icon-scale {
+  list-style: none;
+  margin: var(--ds-space-4) 0 var(--ds-space-6);
+  padding: 0;
+  display: grid;
+  gap: var(--ds-space-2);
+}
+.ds-icon-scale__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-4);
+  padding: var(--ds-space-2) 0;
+  border-bottom: 1px solid var(--ds-line-soft);
+}
+.ds-icon-scale__sample {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-width: 0;
+}
+.ds-icon-scale__row[data-ds-icon-size='xs'] .ds-icon-scale__text {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-muted);
+}
+.ds-icon-scale__row[data-ds-icon-size='sm'] .ds-icon-scale__text {
+  font-size: var(--ds-body-size);
+}
+.ds-icon-scale__row[data-ds-icon-size='md'] .ds-icon-scale__text {
+  font-size: var(--ds-h4-size);
+  font-weight: 600;
+}
+.ds-icon-scale__row[data-ds-icon-size='lg'] .ds-icon-scale__text {
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-h2-size);
+  line-height: var(--ds-h2-lh);
+}
+.ds-icon-scale__row[data-ds-icon-size='xl'] .ds-icon-scale__text {
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-h1-size);
+  line-height: var(--ds-h1-lh);
+  letter-spacing: var(--ds-h1-tracking);
+}
+.ds-icon-scale__spec {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ds-icon-gallery {
+  margin: var(--ds-space-4) 0 var(--ds-space-6);
+}
+.ds-icon-gallery__group + .ds-icon-gallery__group {
+  margin-top: var(--ds-space-6);
+}
+.ds-icon-gallery__title {
+  margin: 0 0 var(--ds-space-2);
+}
+.ds-icon-gallery__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-2);
+}
+.ds-icon-gallery__item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: var(--ds-space-3);
+  row-gap: var(--ds-space-1);
+  align-items: center;
+  padding: var(--ds-space-3);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface-strong);
+}
+.ds-icon-gallery__item > .ds-icon {
+  grid-row: 1 / span 2;
+}
+.ds-icon-gallery__name {
+  font-size: var(--ds-body-sm-size);
+  line-height: 1.2;
+}
+.ds-icon-gallery__note {
+  font-size: var(--ds-caption-size);
+  line-height: var(--ds-caption-lh);
+  color: var(--ds-muted);
+}
+
+@media (max-width: 767px) {
+  .ds-icon-gallery__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds-icon-scale__row {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "slug": "product",
+    "name": "Product",
+    "description": "Product updates, launches, and release notes."
+  },
+  {
+    "slug": "engineering",
+    "name": "Engineering",
+    "description": "Architecture, deep dives, and how we build."
+  },
+  {
+    "slug": "guides",
+    "name": "Guides",
+    "description": "Practical tutorials and step-by-step walkthroughs."
+  },
+  {
+    "slug": "other",
+    "name": "Other",
+    "description": "Everything else worth writing about."
+  }
+]

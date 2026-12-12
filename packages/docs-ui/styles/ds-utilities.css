@@ -1,0 +1,497 @@
+/*! tailwindcss v4.1.15 | MIT License | https://tailwindcss.com */
+@layer properties;
+.ds-u-27 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border-width: 0;
+}
+.ds-u-3 {
+  position: fixed;
+}
+.ds-u-4 {
+  inset: calc(0.25rem * 0);
+}
+.ds-u-12 {
+  top: 12vh;
+}
+.ds-u-11 {
+  left: calc(1 / 2 * 100%);
+}
+.ds-u-5 {
+  z-index: 50;
+}
+.ds-u-78 {
+  margin-top: calc(0.25rem * 0.5);
+}
+.ds-u-69 {
+  margin-top: calc(0.25rem * 1);
+}
+.ds-u-89 {
+  margin-left: calc(0.25rem * 1);
+}
+.ds-u-92 {
+  margin-left: auto;
+}
+.ds-u-79 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ds-u-72 {
+  display: block;
+}
+.ds-u-13 {
+  display: flex;
+}
+.ds-u-40 {
+  display: none;
+}
+.ds-u-64 {
+  display: inline-flex;
+}
+.ds-u-94 {
+  width: calc(0.25rem * 3.5);
+  height: calc(0.25rem * 3.5);
+}
+.ds-u-0 {
+  width: calc(0.25rem * 5);
+  height: calc(0.25rem * 5);
+}
+.ds-u-32 {
+  height: calc(0.25rem * 4);
+}
+.ds-u-36 {
+  height: calc(0.25rem * 14);
+}
+.ds-u-47 {
+  max-height: 60vh;
+}
+.ds-u-33 {
+  width: calc(0.25rem * 4);
+}
+.ds-u-14 {
+  width: calc(100% - 2rem);
+}
+.ds-u-1 {
+  width: 100%;
+}
+.ds-u-15 {
+  max-width: 36rem;
+}
+.ds-u-34 {
+  flex-shrink: 0;
+}
+.ds-u-16 {
+  --ds-u-translate-x: calc(calc(1/2 * 100%) * -1);
+  translate: var(--ds-u-translate-x) var(--ds-u-translate-y);
+}
+.ds-u-73 {
+  cursor: pointer;
+}
+.ds-u-17 {
+  flex-direction: column;
+}
+.ds-u-28 {
+  align-items: center;
+}
+.ds-u-2 {
+  justify-content: flex-start;
+}
+.ds-u-90 {
+  gap: calc(0.25rem * 0.5);
+}
+.ds-u-65 {
+  gap: calc(0.25rem * 1);
+}
+.ds-u-29 {
+  gap: calc(0.25rem * 2);
+}
+.ds-u-61 {
+  gap: calc(0.25rem * 4);
+}
+.ds-u-77 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds-u-18 {
+  overflow: hidden;
+}
+.ds-u-48 {
+  overflow-y: auto;
+}
+.ds-u-80 {
+  border-radius: 2px;
+}
+.ds-u-19 {
+  border-radius: var(--ds-radius-lg);
+}
+.ds-u-41 {
+  border-radius: var(--ds-radius-sm);
+}
+.ds-u-20 {
+  border-style: var(--ds-u-border-style);
+  border-width: 1px;
+}
+.ds-u-62 {
+  border-top-style: var(--ds-u-border-style);
+  border-top-width: 1px;
+}
+.ds-u-30 {
+  border-bottom-style: var(--ds-u-border-style);
+  border-bottom-width: 1px;
+}
+.ds-u-21 {
+  border-color: var(--ds-line);
+}
+.ds-u-75 {
+  background-color: var(--ds-accent-quiet);
+}
+.ds-u-6 {
+  background-color: var(--ds-foreground);
+  @supports (color: color-mix(in lab, red, red)) {
+    & {
+      background-color: color-mix(in oklab, var(--ds-foreground) 40%, transparent);
+    }
+  }
+}
+.ds-u-22 {
+  background-color: var(--ds-surface);
+}
+.ds-u-66 {
+  background-color: var(--ds-surface-strong);
+}
+.ds-u-37 {
+  background-color: transparent;
+}
+.ds-u-49 {
+  padding: calc(0.25rem * 2);
+}
+.ds-u-81 {
+  padding-inline: calc(0.25rem * 0.5);
+}
+.ds-u-67 {
+  padding-inline: calc(0.25rem * 1);
+}
+.ds-u-42 {
+  padding-inline: calc(0.25rem * 1.5);
+}
+.ds-u-55 {
+  padding-inline: calc(0.25rem * 2);
+}
+.ds-u-50 {
+  padding-inline: calc(0.25rem * 3);
+}
+.ds-u-31 {
+  padding-inline: calc(0.25rem * 4);
+}
+.ds-u-43 {
+  padding-block: calc(0.25rem * 0.5);
+}
+.ds-u-82 {
+  padding-block: calc(0.25rem * 1.5);
+}
+.ds-u-63 {
+  padding-block: calc(0.25rem * 2);
+}
+.ds-u-51 {
+  padding-block: calc(0.25rem * 6);
+}
+.ds-u-68 {
+  padding-block: calc(0.25rem * 8);
+}
+.ds-u-57 {
+  padding-top: calc(0.25rem * 3);
+}
+.ds-u-56 {
+  padding-bottom: calc(0.25rem * 1);
+}
+.ds-u-52 {
+  text-align: center;
+}
+.ds-u-44 {
+  font-family: var(--ds-font-mono);
+}
+.ds-u-45 {
+  font-size: 11px;
+}
+.ds-u-38 {
+  font-size: var(--ds-body-size);
+}
+.ds-u-53 {
+  font-size: var(--ds-body-sm-size);
+}
+.ds-u-70 {
+  font-size: var(--ds-caption-size);
+}
+.ds-u-59 {
+  font-size: var(--ds-eyebrow-size);
+}
+.ds-u-71 {
+  --ds-u-font-weight: 500;
+  font-weight: 500;
+}
+.ds-u-60 {
+  --ds-u-tracking: var(--ds-eyebrow-tracking);
+  letter-spacing: var(--ds-eyebrow-tracking);
+}
+.ds-u-35 {
+  color: var(--ds-dim);
+}
+.ds-u-23 {
+  color: var(--ds-foreground);
+}
+.ds-u-54 {
+  color: var(--ds-muted);
+}
+.ds-u-58 {
+  text-transform: uppercase;
+}
+.ds-u-74 {
+  text-decoration-line: none;
+}
+.ds-u-24 {
+  --ds-u-shadow: 0 25px 50px -12px var(--ds-u-shadow-color, rgb(0 0 0 / 0.25));
+  box-shadow:
+    var(--ds-u-inset-shadow), var(--ds-u-inset-ring-shadow), var(--ds-u-ring-offset-shadow),
+    var(--ds-u-ring-shadow), var(--ds-u-shadow);
+}
+.ds-u-83 {
+  transition-property:
+    color, background-color, border-color, outline-color, text-decoration-color, fill, stroke,
+    --ds-u-gradient-from, --ds-u-gradient-via, --ds-u-gradient-to;
+  transition-timing-function: var(--ds-u-ease, var(--ds-default-transition-timing-function));
+  transition-duration: var(--ds-u-duration, var(--ds-default-transition-duration));
+}
+.ds-u-25 {
+  --ds-u-outline-style: none;
+  outline-style: none;
+}
+.ds-u-39 {
+  &::placeholder {
+    color: var(--ds-dim);
+  }
+}
+.ds-u-76 {
+  &:hover {
+    @media (hover: hover) {
+      background-color: var(--ds-hover);
+    }
+  }
+}
+.ds-u-84 {
+  &:hover {
+    @media (hover: hover) {
+      color: var(--ds-foreground);
+    }
+  }
+}
+.ds-u-85 {
+  &:focus-visible {
+    outline-style: var(--ds-u-outline-style);
+    outline-width: 1px;
+  }
+}
+.ds-u-86 {
+  &:focus-visible {
+    outline-style: var(--ds-u-outline-style);
+    outline-width: 2px;
+  }
+}
+.ds-u-87 {
+  &:focus-visible {
+    outline-offset: 2px;
+  }
+}
+.ds-u-88 {
+  &:focus-visible {
+    outline-color: var(--ds-accent);
+  }
+}
+.ds-u-46 {
+  @media (width >= 40rem) {
+    display: inline-block;
+  }
+}
+.ds-u-93 {
+  @media (width >= 40rem) {
+    display: inline-flex;
+  }
+}
+@property --ds-u-translate-x {
+  syntax: '*';
+  inherits: false;
+  initial-value: 0;
+}
+@property --ds-u-translate-y {
+  syntax: '*';
+  inherits: false;
+  initial-value: 0;
+}
+@property --ds-u-translate-z {
+  syntax: '*';
+  inherits: false;
+  initial-value: 0;
+}
+@property --ds-u-border-style {
+  syntax: '*';
+  inherits: false;
+  initial-value: solid;
+}
+@property --ds-u-font-weight {
+  syntax: '*';
+  inherits: false;
+}
+@property --ds-u-tracking {
+  syntax: '*';
+  inherits: false;
+}
+@property --ds-u-shadow {
+  syntax: '*';
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --ds-u-shadow-color {
+  syntax: '*';
+  inherits: false;
+}
+@property --ds-u-shadow-alpha {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+@property --ds-u-inset-shadow {
+  syntax: '*';
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --ds-u-inset-shadow-color {
+  syntax: '*';
+  inherits: false;
+}
+@property --ds-u-inset-shadow-alpha {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+@property --ds-u-ring-color {
+  syntax: '*';
+  inherits: false;
+}
+@property --ds-u-ring-shadow {
+  syntax: '*';
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --ds-u-inset-ring-color {
+  syntax: '*';
+  inherits: false;
+}
+@property --ds-u-inset-ring-shadow {
+  syntax: '*';
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --ds-u-ring-inset {
+  syntax: '*';
+  inherits: false;
+}
+@property --ds-u-ring-offset-width {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ds-u-ring-offset-color {
+  syntax: '*';
+  inherits: false;
+  initial-value: #fff;
+}
+@property --ds-u-ring-offset-shadow {
+  syntax: '*';
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --ds-u-outline-style {
+  syntax: '*';
+  inherits: false;
+  initial-value: solid;
+}
+@layer properties {
+  @supports ((-webkit-hyphens: none) and (not (margin-trim: inline))) or
+    ((-moz-orient: inline) and (not (color: rgb(from red r g b)))) {
+    [data-ds-root] *,
+    [data-ds-root] ::before,
+    [data-ds-root] ::after,
+    [data-ds-root] ::backdrop {
+      --ds-u-translate-x: 0;
+      --ds-u-translate-y: 0;
+      --ds-u-translate-z: 0;
+      --ds-u-border-style: solid;
+      --ds-u-font-weight: initial;
+      --ds-u-tracking: initial;
+      --ds-u-shadow: 0 0 #0000;
+      --ds-u-shadow-color: initial;
+      --ds-u-shadow-alpha: 100%;
+      --ds-u-inset-shadow: 0 0 #0000;
+      --ds-u-inset-shadow-color: initial;
+      --ds-u-inset-shadow-alpha: 100%;
+      --ds-u-ring-color: initial;
+      --ds-u-ring-shadow: 0 0 #0000;
+      --ds-u-inset-ring-color: initial;
+      --ds-u-inset-ring-shadow: 0 0 #0000;
+      --ds-u-ring-inset: initial;
+      --ds-u-ring-offset-width: 0px;
+      --ds-u-ring-offset-color: #fff;
+      --ds-u-ring-offset-shadow: 0 0 #0000;
+      --ds-u-outline-style: solid;
+    }
+  }
+}
+
+.ds-search-label {
+  display: inline;
+}
+.ds-search-label--compact {
+  display: none;
+}
+@media (min-width: 40rem) {
+  .ds-search-label--compact {
+    display: inline;
+  }
+}
+
+/* Preserve the Search presence animations without requiring host Tailwind. */
+.ds-u-7[data-state='open'] {
+  animation: ds-search-enter 150ms ease;
+}
+.ds-u-9[data-state='closed'] {
+  animation: ds-search-exit 150ms ease;
+}
+.ds-u-26[data-state='open'] {
+  --ds-search-enter-scale: 0.95;
+}
+@keyframes ds-search-enter {
+  from {
+    opacity: 0;
+    scale: var(--ds-search-enter-scale, 1);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes ds-search-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}

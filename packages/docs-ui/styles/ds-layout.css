@@ -1,0 +1,2051 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   Design System — layout shell
+
+   Source: DESIGN-SYSTEM-02-LAYOUT.md
+
+   The commodity three-column shell. Eleven of the thirteen docs sites in the
+   study used this exact skeleton and differentiated on nothing structural.
+
+   The RANGES below are measured; the single values are ours, picked mid-range
+   (see 00 §4a — provenance). Do not describe them as corpus measurements:
+
+     sidebar  232-304 measured  ->  264 chosen  (--ds-sidebar-w)
+     content  576-768 measured  ->  632 / 680 / 865 chosen, per surface
+     rail     220-264 measured  ->  264 chosen  (--ds-toc-w)
+
+   Breakpoints, chrome heights, the spacing ladder and the radii are wholly
+   chosen — no corpus basis.
+
+   Geometry is IDENTICAL across themes. A theme changes colour and typeface
+   and nothing here (00 §7).
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* ── Per-surface measure (02 §2) ──────────────────────────────────────────
+   Lives here, not in ds-themes.css: measures are geometry, and 00 §7 forbids
+   a theme changing them. Keyed to the surface, never to the brand. */
+
+.ds-surface[data-ds-surface='docs'],
+.ds-surface[data-ds-surface='kb'] {
+  --ds-measure: var(--ds-measure-docs);
+}
+.ds-surface[data-ds-surface='changelog'] {
+  --ds-measure: var(--ds-measure-blog);
+}
+.ds-surface[data-ds-surface='blog'] {
+  --ds-measure: var(--ds-measure-blog);
+  /* 18px editorial body size belongs to the article surface, not a single theme. */
+  font-size: var(--ds-body-lg-size);
+  line-height: var(--ds-body-lg-lh);
+}
+.ds-surface[data-ds-surface='reference'] {
+  --ds-measure: var(--ds-measure-wide);
+}
+.ds-surface[data-ds-surface='hub'] {
+  --ds-measure: var(--ds-measure-hero);
+}
+
+/* ── Shell grid ────────────────────────────────────────────────────────────
+   Three named columns. The centre track is 1fr and the article inside it is
+   capped by --ds-measure, so the column can breathe while the text does not. */
+
+.ds-shell {
+  display: grid;
+  grid-template-columns: var(--ds-sidebar-w) minmax(0, 1fr) var(--ds-toc-w);
+  grid-template-areas: 'sidebar main rail';
+  align-items: start;
+  gap: 0;
+  min-height: 100dvh;
+}
+
+/* Hub and index pages have nothing to table-of-contents, so they drop the
+   rail and widen. Every hub in the corpus did this (02 §2). */
+.ds-shell[data-ds-rail='none'] {
+  grid-template-columns: var(--ds-sidebar-w) minmax(0, 1fr);
+  grid-template-areas: 'sidebar main';
+}
+
+.ds-shell[data-ds-sidebar='none'] {
+  grid-template-columns: minmax(0, 1fr) var(--ds-toc-w);
+  grid-template-areas: 'main rail';
+}
+
+.ds-shell[data-ds-sidebar='none'][data-ds-rail='none'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'main';
+}
+
+.ds-shell__sidebar {
+  grid-area: sidebar;
+  position: sticky;
+  top: var(--ds-sticky-offset);
+  /* Independent scroll — do NOT lock to page scroll (02 §6). */
+  max-height: calc(100dvh - var(--ds-sticky-offset));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--ds-space-6) var(--ds-space-4);
+  border-right: 1px solid var(--ds-line-soft);
+}
+
+.ds-shell__main {
+  grid-area: main;
+  min-width: 0; /* lets the track shrink instead of forcing overflow */
+  padding: var(--ds-space-12) var(--ds-space-6);
+}
+
+.ds-shell__rail {
+  grid-area: rail;
+  position: sticky;
+  top: var(--ds-sticky-offset);
+  max-height: calc(100dvh - var(--ds-sticky-offset));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--ds-space-12) var(--ds-space-4);
+}
+
+/* The article is a full-column track. The MEASURE is applied to prose blocks
+   inside it (see ds-tokens.css), so the 02 §5 escape hatches can genuinely
+   exceed it — capping the container here made them no-ops. */
+.ds-article {
+  max-width: var(--ds-measure-hero);
+  margin-inline: auto;
+}
+
+/* A jump-row target (e.g. /docs's `<section id>` per band) must not land
+   directly under the sticky header — without this, the section's h2 sits
+   exactly at the viewport top, covered by `.ds-header`'s fixed band.
+   `--ds-sticky-offset` already tracks whichever chrome rows actually render
+   (see "Sticky offset" below), so this stays correct whether or not a
+   tabrow is present. */
+.ds-article section[id] {
+  scroll-margin-top: var(--ds-sticky-offset);
+}
+
+/* Deliberately no rule widening the article when the rail is absent.
+   Doing so equated "no TOC" with "hub" and gave a docs page a 1088px
+   article, breaking 00 §8 (column <= its measure). Width comes from
+   --ds-measure via [data-ds-surface] only. */
+
+/* ── Sticky chrome ─────────────────────────────────────────────────────── */
+
+.ds-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--ds-header-h);
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-4);
+  padding-inline: var(--ds-space-6);
+  background: var(--ds-background);
+  border-bottom: 1px solid var(--ds-line-soft);
+}
+
+.ds-tabrow {
+  position: sticky;
+  top: var(--ds-header-h);
+  z-index: 30;
+  height: var(--ds-tabrow-h);
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-4);
+  padding-inline: var(--ds-space-6);
+  background: var(--ds-background);
+  border-bottom: 1px solid var(--ds-line-soft);
+}
+
+/* Sticky offset follows whichever chrome rows actually render. Previously
+   only the tab row was accounted for, so a shell with no header at all still
+   pushed the sidebar and rail 56px below the viewport top. */
+.ds-shell[data-ds-tabrow='none'] {
+  --ds-sticky-offset: var(--ds-header-h);
+}
+.ds-shell[data-ds-header='none'] {
+  --ds-sticky-offset: var(--ds-tabrow-h);
+}
+.ds-shell[data-ds-header='none'][data-ds-tabrow='none'] {
+  --ds-sticky-offset: 0px;
+}
+
+/* ── Escape hatches (02 §5) ────────────────────────────────────────────────
+   ONLY these may exceed --ds-measure. Callouts never bleed.
+
+   Tables: a table of FOUR OR MORE columns may widen to --ds-measure-wide
+   (865) when the column has the room, and still scrolls inside itself when it
+   does not (the phone rule further down). The measure exists for LINE
+   LENGTH — prose past ~75 characters is hard to track — and a table row is
+   not a line of prose: squeezing a four-column table into 632px wraps every
+   cell into a stack, which is harder to read, not easier. Two- and
+   three-column tables stay at the measure, where they already fit and
+   where stretching them would only open gaps between their columns. The
+   selector is structural (:has a fourth cell), so authors do nothing. The
+   cap itself is in ds-tokens.css, beside the rule it relaxes. */
+
+.ds-bleed-figure {
+  max-width: var(--ds-measure-hero);
+  margin-inline: auto;
+}
+
+.ds-bleed-code {
+  max-width: var(--ds-measure-wide);
+}
+
+.ds-bleed-hero {
+  max-width: none;
+  margin-inline: calc(-1 * var(--ds-space-6));
+}
+.ds-bleed-hero > * {
+  max-width: var(--ds-measure-hero);
+  margin-inline: auto;
+}
+
+/* Unscoped baseline: the mdx `table` override
+   wraps EVERY MDX table in `.ds-table-wrap` (mdx-components.tsx), including
+   on non-DS surfaces — the Studio `MdxPreview`, /comparisons/[slug], and
+   /[slug] `.prose` pages — which never render inside `.ds-article` and so
+   never matched the DS-scoped rule below. Without a generic rule here, a
+   wide authored table on one of those surfaces had no scroll owner at all
+   and could widen the page instead of scrolling inside its wrap. This rule
+   carries ONLY the generic scroll-owner behavior (overflow-x + a
+   container cap) — never the DS measure, which stays `.ds-article`-scoped
+   immediately below so it doesn't leak onto surfaces that keep their own
+   `.prose` width (UX review #6). */
+.ds-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* Scoped to a DS article (UX review 2026-09-27 #6): the DS measure and the
+   scroll-hint affordance below are a `.ds-article` treatment, not a general
+   one — /comparisons, /[slug] and the Studio preview keep their own
+   `.prose` measure and never opted into the design system's
+   `--ds-measure`. An unscoped rule here would override that width on every
+   one of them. */
+.ds-article .ds-table-wrap {
+  max-width: var(--ds-measure);
+}
+
+/* ── Shared scroll cue ───────────────────────────────────────────────────
+   `.ds-scroll` is the ONE shared edge-cue affordance for every DS scroll
+   region: DsTableWrap (`.ds-table-wrap`, MDX prose tables) and
+   DsScrollRegion (`.ds-scroll-region`, chart/data tables) both add this
+   class alongside their existing, unchanged overflow owner. It is
+   deliberately NOT `.ds-article`-scoped (unlike the DS-measure rule above)
+   — DsTableWrap wraps every MDX table regardless of surface (the unscoped
+   `.ds-table-wrap` baseline above), and DsScrollRegion's chart/data tables
+   were never `.ds-article`-scoped either.
+
+   `.ds-scroll` carries ONLY the grid/mask/hint/container machinery — never
+   `overflow-x` itself, which stays owned by `.ds-table-wrap` /
+   `.ds-scroll-region` (tests/lib/ds-table-floor.test.ts and
+   tests/lib/ds-table-wrap-css.test.ts pin those as the sole scroll owners;
+   folding overflow into `.ds-scroll` too would give a region two owners).
+
+   This supersedes the old DS-article-scoped static line (the
+   `data-ds-scrolls`-keyed `::after` rule this replaced, "Scroll for more
+   columns →") that DsScrollRegion never had at all. Mirrors
+   components/analytics/analytics.css `.an-table-wrap` 1:1: the mask-image
+   edge-fade formula, the `display: grid` + sticky `::before` hint trick (so
+   the hint pins to the left edge no matter how far the table scrolls), and
+   the left-only "scroll back" wording — generalized to run everywhere a
+   `.ds-scroll` region lives, not just analytics. `data-ds-more` is written
+   by useScrollRegion.ts (scrollEdgesX, lib/ds-table-wrap.ts) on scroll and
+   on resize/mutation. */
+.ds-scroll {
+  /* One grid column as wide as the table itself: the hint line below can
+     then stay pinned to the left edge however far the table scrolls. */
+  display: grid;
+  grid-template-columns: minmax(100%, min-content);
+  /* Named explicitly (never an unnamed @container): an unnamed query binds
+     to the NEAREST container-type ancestor regardless of name, and two
+     unnamed queries already exist (app/ds-data.css ~419 `.ds-metric`,
+     app/ds-figures.css ~53 `.ds-fig`) that must keep binding to THEIR own
+     containers, never accidentally to a `.ds-scroll` that happened to wrap
+     around one. Naming this one means only an explicit `@container
+     ds-scroll (...)` query (below) ever targets it. */
+  container-name: ds-scroll;
+  container-type: inline-size;
+  --ds-scroll-fade: 2.75rem;
+  --ds-scroll-fade-l: 0px;
+  --ds-scroll-fade-r: 0px;
+  /* Pinned row header: the opaque background a sticky
+     first cell needs, so a scrolled column never shows through it. Neither
+     `figure.ds-chart` nor `.ds-scroll-region` sets a background of its own —
+     `--ds-background` is the precedent (`.ds-data .ds-data-table thead th`,
+     app/ds-data.css) — exposed as its own token so a future panel context on
+     a different surface can override just this one thing. */
+  --ds-scroll-ground: var(--ds-background);
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    var(--ds-foreground) var(--ds-scroll-fade-l),
+    var(--ds-foreground) calc(100% - var(--ds-scroll-fade-r)),
+    transparent 100%
+  );
+}
+.ds-scroll[data-ds-more~='left'] {
+  --ds-scroll-fade-l: var(--ds-scroll-fade);
+}
+.ds-scroll[data-ds-more~='right'] {
+  --ds-scroll-fade-r: var(--ds-scroll-fade);
+}
+/* The hint sits ABOVE the table (it is the grid's first child in document
+   order — the ::before pseudo of the wrapper itself), pinned to the left
+   edge of the scrollport while the table scrolls under it.
+
+   A bare `content: '… →'` is read out by screen readers
+   WITH the arrow glyph, which most AT mispronounce or double-announce
+   alongside the visible words. The second `content` declaration below uses
+   CSS Content Module Level 3 alt text (`content: <visible> / <alt>`) so a
+   supporting AT gets the empty alt string instead of the arrow. The plain
+   declaration MUST come first as the fallback: a browser that doesn't
+   parse the `/ <alt>` form treats that whole declaration as invalid and
+   keeps this earlier one (last VALID declaration wins the cascade), while
+   a supporting browser lets the later one win outright.
+
+   `padding-inline: 0`: the hint used to
+   carry the analytics copy's `0.75rem` horizontal padding, which indented
+   its visible text ~12px past the wrap's own content edge (x≈28 vs the
+   article's x≈16) — it read as belonging to the prose paragraph before it,
+   not to this table. The hint's own left edge must equal the content edge
+   it sits above, so only the vertical rhythm padding remains. */
+.ds-scroll[data-ds-more~='right']::before,
+.ds-scroll[data-ds-more~='left']::before {
+  content: 'Scroll sideways for more columns →';
+  content: 'Scroll sideways for more columns →' / '';
+  position: sticky;
+  left: 0;
+  justify-self: start;
+  padding: 0.25rem 0 0.375rem;
+  font-size: var(--ds-meta-size);
+  color: var(--ds-muted);
+}
+.ds-scroll[data-ds-more~='left']:not([data-ds-more~='right'])::before {
+  content: '← Scroll back for the first columns';
+  content: '← Scroll back for the first columns' / '';
+}
+/* A FRAMED region (DsScrollRegion's `caption` prop, below) moves its hint
+   OUTSIDE the scroller into `.ds-scroll-frame__hint` — `data-ds-framed` is
+   set only on a framed region's `.ds-scroll`, so its in-scroller `::before`
+   never also renders: a framed region must show exactly one hint, never
+   two. `content: none` removes the generated box entirely rather than just
+   hiding it, so the padding/position rules above produce no empty box. */
+.ds-scroll[data-ds-framed][data-ds-more~='right']::before,
+.ds-scroll[data-ds-framed][data-ds-more~='left']::before {
+  content: none;
+}
+/* mask-image would fade a focus ring drawn near the edge it's fading — the
+   same risk `.an-table-wrap:focus-visible` guards against. While focused,
+   the edges show plainly and the region's own focus ring (below, or the
+   global *:focus-visible rule for `.ds-scroll-region`) is never masked. */
+.ds-table-wrap:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ds-accent);
+  border-radius: var(--ds-radius-sm);
+  mask-image: none;
+}
+
+/* ── Pinned row header ──────────────────────────────────────────────────
+   At 390, scrolled to the end of a wide table, the row-label column used to
+   scroll off-screen, so the numeric cells had no visible label. A `.ds-scroll`
+   whose table has row headers (`th[scope='row']`) keeps the first cell of
+   every row in view instead, mirroring `.an-table-wrap`'s pinned first column
+   (components/analytics/analytics.css ~884, ~2074). Gated on `:has(tbody
+   th[scope='row'])` so an MDX pipe table — which never has a `th[scope=row]`
+   in its body — is unaffected; pinning THOSE tables' first column is a
+   rehype option, noted as out of scope.
+
+   Never gated on stack mode at this level (plan review #2: `:not([data-ds-
+   stack])` here would wrongly turn pinning off for a stacked table even
+   ABOVE 479px of container width, where it renders as an ordinary table and
+   should still pin). The only exclusion is the @container width reset below,
+   which switches the sticky cell back to static once the table has actually
+   become a stack of cards. */
+.ds-scroll:has(tbody th[scope='row']) tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--ds-scroll-ground);
+}
+/* The pinned column reads as a pinned edge while the other columns pass
+   under it — mirrors `.an-table-wrap[data-an-more~='left'] .an-table tr >
+   :first-child`.
+
+   A `box-shadow` here never painted — Chromium does not
+   paint `box-shadow` on the cells of a `border-collapse: collapse` table
+   (`.ds-chart-table`, app/ds-data.css ~884, which is exactly what this pin
+   targets); a pixel scan of shots/pin-stack/pinned-th-row--390-*.png showed
+   no line at all. Drawn with a `::after` instead: the sticky cell above is
+   already a `position: sticky` element, and per the Positioned Layout spec
+   (and Chromium's implementation of it) a `sticky` element IS a valid
+   containing-block generator for an absolutely positioned descendant, same
+   as `relative`/`fixed`/`absolute` — so this `::after` positions against
+   the sticky cell's own padding box, not the table or the viewport, with no
+   extra `position: relative` needed on the cell. */
+.ds-scroll[data-ds-more~='left']:has(tbody th[scope='row']) tr > :first-child::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 1px;
+  background: var(--ds-line);
+  pointer-events: none;
+}
+/* Plan review #4: the pinned column's own edge line above IS the "columns
+   have scrolled under it" cue, so the left mask fade must not also fade it —
+   re-declare the stop at 0 here, at higher specificity ((0,3,2), the
+   `:has()` pseudo-class carrying its argument's own (1 attribute, 2
+   elements)) than the base `.ds-scroll[data-ds-more~='left']` rule above
+   ((0,2,0)) that sets it, so this wins regardless of source order. The
+   right fade stays untouched — only the left edge has a pinned column. */
+.ds-scroll[data-ds-more~='left']:has(tbody th[scope='row']) {
+  --ds-scroll-fade-l: 0px;
+}
+
+/* ── Framed caption ─────────────────────────────────────────────────────
+   DsScrollRegion's `caption` prop (components/ds/DsScrollRegion.tsx) renders
+   this `.ds-scroll-frame` wrapper OUTSIDE `.ds-scroll`, in document order
+   caption → hint → scroller, so neither the caption nor the hint that names
+   the affordance ever scrolls or mask-fades with the table's columns. The
+   bug this replaces: the series-ramp specimen's `<caption>` used to live
+   INSIDE the horizontal scroller and clipped at 390 under the edge mask
+   ("…against every groun|").
+
+   A plain flex column: `.ds-scroll-frame` has no padding of its own, so the
+   caption, the hint and the scroller's own content (no padding either) all
+   share the same left edge — this is what keeps the hint's left edge equal
+   to the caption's, and both equal to the table's own content edge. */
+.ds-scroll-frame {
+  display: flex;
+  flex-direction: column;
+}
+.ds-scroll-frame__caption {
+  margin: 0 0 var(--ds-space-2);
+  padding: 0;
+  text-align: left;
+  font-size: var(--ds-caption-size);
+  line-height: var(--ds-caption-lh);
+  color: var(--ds-muted);
+}
+/* Hidden by default; shown only while the nested scroller actually has
+   something hidden past an edge — an unframed region's own overflow rule
+   (`isOverflowingHorizontally`) already gates `data-ds-more` on real
+   overflow, so `:has()` here inherits that same gate for free. */
+.ds-scroll-frame__hint {
+  display: none;
+  margin: 0 0 var(--ds-space-1);
+  padding: 0;
+  font-size: var(--ds-meta-size);
+  color: var(--ds-muted);
+}
+.ds-scroll-frame:has(> .ds-scroll[data-ds-more~='left']) .ds-scroll-frame__hint,
+.ds-scroll-frame:has(> .ds-scroll[data-ds-more~='right']) .ds-scroll-frame__hint {
+  display: block;
+}
+.ds-scroll-frame__hint::before {
+  content: 'Scroll sideways for more columns →';
+  content: 'Scroll sideways for more columns →' / '';
+}
+.ds-scroll-frame:has(> .ds-scroll[data-ds-more~='left']:not([data-ds-more~='right']))
+  .ds-scroll-frame__hint::before {
+  content: '← Scroll back for the first columns';
+  content: '← Scroll back for the first columns' / '';
+}
+
+/* ── Stack-below-480 (opt-in) ─────────────────────────────────────────────
+   `data-ds-stack` on a `.ds-scroll` wrapper itself (never an
+   ancestor — the hook checks `el.hasAttribute('data-ds-stack')` on the
+   wrapper only, matching this CSS's own `.ds-scroll[data-ds-stack]`
+   selector exactly. The only adoption path is DsScrollRegion's `stack`
+   prop, which renders the attribute on this element.) turns its table into
+   one card per row below 480px of the WRAPPER's own container width (never
+   the viewport — a narrow pane inside a wide viewport must stack too). 480px is
+   the breakpoint for this affordance specifically; it is independent of (and
+   does not change) DsDataTable's own card-flip breakpoint at 559px
+   (app/ds-data.css `@container ds-data (max-width: 559px)`) — that is a
+   different component with its own contract.
+
+   In stacked mode the region no longer overflows horizontally, so
+   useScrollRegion's existing overflow branch removes `tabindex`/`role`/
+   `aria-label` by itself — no extra code needed here for that.
+
+   Sequence mirrors the DsDataTable card-flip
+   (app/ds-data.css ~704-731: thead hidden via `display: block` before the
+   clip, so overflow/clip — which do nothing on a table-header-group — can
+   apply) and its `td::before { content: attr(data-label) }` labeling
+   (~756-767), generalized to any `.ds-scroll[data-ds-stack]` table rather
+   than the DsDataTable-specific one. `data-label` itself is stamped by the
+   hook (stackLabelsFor, lib/ds-table-wrap.ts) from the table's own
+   `<thead>`, honoring `colspan`; it never overwrites an authored label.
+
+   Specificity, not an edit to the #314 floor: the phone-width floor
+   (`.ds-article :where(table:not([data-table]):has(tr > :nth-child(3)))
+   td { min-width: 12rem }`, unchanged, (0,1,1) via `:where()`) must not
+   force a floor width onto a stacked cell. `.ds-scroll[data-ds-stack] tbody
+   :is(th, td)` is (0,2,2) — class + attribute + element — which beats it
+   regardless of source order, so the floor rule itself stays byte-identical
+   (tests/lib/ds-table-wrap-css.test.ts pins its exact text) while a stacked
+   table is exempted from it here instead. Specimen tables also carry
+   `data-table` (DsDataSpecimens.tsx), which the floor's
+   `:not([data-table])` already excludes on its own — the specificity
+   exemption below still applies regardless, so it also covers a future
+   MDX-authored `[data-ds-stack] .ds-scroll` table that has no `data-table`
+   attribute. */
+@container ds-scroll (max-width: 479px) {
+  .ds-scroll[data-ds-stack] table,
+  .ds-scroll[data-ds-stack] tbody,
+  .ds-scroll[data-ds-stack] tbody tr {
+    display: block;
+  }
+  /* The <table>'s own display becomes `block` above, but a
+     `<caption>` defaults to `display: table-caption` regardless of its
+     ancestor's display — orphaned from any real table box, Chromium still
+     builds an anonymous table around it, sized shrink-to-fit/min-content.
+     At 390px that reads as the caption wrapping one word per line. `display: block`
+     (plus `width: auto`, since a block box's default width is the containing
+     block's, but be explicit) takes it out of that anonymous-table construction so
+     it flows as an ordinary block box the width of the stacked card.
+
+     DsScrollRegion's own framed tables pass `caption` and render it in
+     `.ds-scroll-frame__caption` (OUTSIDE this table entirely), so this rule no
+     longer fires for them visually — while every framed table keeps a real
+     in-table `<caption class="sr-only">` for its accessible name, and `:not(.sr-only)`
+     keeps this rule from firing on that caption: `width: auto` would override
+     `width: 1px`, growing the caption's own layout box to its full text width. */
+  .ds-scroll[data-ds-stack] caption:not(.sr-only) {
+    display: block;
+    width: auto;
+  }
+  /* display:block first: overflow/clip do not apply to a table-header-group. */
+  .ds-scroll[data-ds-stack] thead,
+  .ds-scroll[data-ds-stack] thead tr,
+  .ds-scroll[data-ds-stack] thead th {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+  }
+  .ds-scroll[data-ds-stack] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  /* Plan review #2: scope the pin's exclusion by container width, not by
+     stack mode alone — mirrors `thead th { position: static }` above, but
+     for the visible (tbody) cells a stacked card actually shows. Below
+     479px a `data-ds-stack` table really has become a grid of cards, where
+     `position: sticky; left: 0` on the card-title cell is meaningless (no
+     horizontal scroll to pin against). Needs higher specificity than the
+     base pin rule above ((0,3,3)) to actually win here — `.ds-scroll[data-
+     ds-stack]:has(tbody th[scope='row']) tr > :first-child` is (0,4,3),
+     which beats it strictly on the class/attribute column (4 > 3)
+     regardless of the element-count column, so it wins unconditionally, not
+     just by @container/source order luck.
+
+     This reset must cover thead too, not only tbody — the
+     BASE pin rule's own selector is `tr > :first-child` with no `tbody`
+     restriction, so it also makes the visually-hidden thead's first th
+     `position: sticky`. Scoping this reset to `tbody tr > :first-child`
+     left that thead th unmatched by any reset at all: the thead-visibility
+     rule above (`.ds-scroll[data-ds-stack] thead th { position: static }`)
+     is only (0,2,2), strictly lower than the base pin rule's (0,3,3), so it
+     loses regardless of source order and the thead th stayed sticky.
+     Widening this selector to a bare `tr > :first-child` (thead AND tbody)
+     reaches both. */
+  .ds-scroll[data-ds-stack]:has(tbody th[scope='row']) tr > :first-child {
+    position: static;
+  }
+  .ds-scroll[data-ds-stack] tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ds-space-3) var(--ds-space-4);
+    padding: var(--ds-space-4) 0;
+    border-bottom: 1px solid var(--ds-line);
+  }
+  .ds-scroll[data-ds-stack] tbody :is(th, td) {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    min-width: 0;
+  }
+  /* The first cell of the row is the card title: full width, no label.
+     A specimen's first cell is often `<th scope="row">`
+     (DsDataSpecimens' DsSampleStackedQueue), which also matches
+     `.ds-article .ds-chart-table tbody th[scope='row']` (app/ds-data.css) —
+     (0,3,2), byte-identical to this rule's own specificity. ds-data.css is
+     `@import`-ed AFTER ds-layout.css (app/globals.css), so at EQUAL
+     specificity that later rule always won regardless of source order,
+     overriding this rule's 600 weight/body size back down to the
+     chart-table's 500 weight/body-sm size. The second selector below names
+     `th[scope='row']` explicitly, adding it as a 3rd element-level term
+     (tbody, tr, th) against the competitor's 2 (tbody, th) while keeping
+     the same 3 class-level terms (.ds-scroll, [data-ds-stack],
+     [scope='row']) — i.e. (0,3,3), which beats (0,3,2) unconditionally,
+     independent of import order. */
+  .ds-scroll[data-ds-stack] tbody tr > :first-child,
+  .ds-scroll[data-ds-stack] tbody tr > th[scope='row'] {
+    grid-column: 1 / -1;
+    font-size: var(--ds-body-size);
+    font-weight: 600;
+  }
+  .ds-scroll[data-ds-stack] tbody :is(th, td):not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: var(--ds-space-1);
+    font-family: var(--ds-font-mono);
+    font-size: var(--ds-eyebrow-size);
+    line-height: var(--ds-eyebrow-lh);
+    letter-spacing: var(--ds-eyebrow-tracking);
+    text-transform: uppercase;
+    color: var(--ds-muted);
+  }
+  /* The same rule for a stacked label whose column header is a <code>: the
+     hook stamps data-label-code (components/ds/useScrollRegion.ts). */
+  .ds-scroll[data-ds-stack] tbody :is(th, td)[data-label-code]:not(:first-child)::before {
+    text-transform: none;
+    letter-spacing: normal;
+  }
+}
+
+/* ── Breakpoints (02 §4) ───────────────────────────────────────────────────
+   The rail goes first: it is an aid, not content. The sidebar becomes a
+   drawer and never a horizontal bar — flattening a hierarchy into a top nav
+   loses the hierarchy. */
+
+/* desktop 1120-1439: rail drops, sidebar stays */
+@media (max-width: 1439px) {
+  .ds-shell,
+  .ds-shell[data-ds-rail='none'] {
+    grid-template-columns: var(--ds-sidebar-w) minmax(0, 1fr);
+    grid-template-areas: 'sidebar main';
+  }
+  .ds-shell__rail {
+    display: none;
+  }
+  .ds-shell[data-ds-sidebar='none'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'main';
+  }
+}
+
+/* tablet 768-1119: single column, sidebar becomes a drawer */
+@media (max-width: 1119px) {
+  .ds-shell,
+  .ds-shell[data-ds-rail='none'],
+  .ds-shell[data-ds-sidebar='none'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'main';
+  }
+  .ds-shell__sidebar {
+    display: none; /* the drawer renders it instead */
+  }
+  .ds-shell__main {
+    /* 02 §4: tablet gutter is 32px (the spec's "100% − 2×32"), not 24. */
+    padding: var(--ds-space-10) var(--ds-gutter-tablet);
+  }
+  /* No .ds-article max-width override here. The base rule already caps the
+     CONTAINER at --ds-measure-hero (1088), which is wider than the tablet
+     viewport, so it is naturally fluid to the gutter. The MEASURE itself is
+     applied to prose blocks via the ds-tokens.css denylist, unconditionally
+     at every breakpoint — capping .ds-article here instead reintroduces the
+     exact bug documented at its base rule: it clamps the 02 §5 escape
+     hatches (.ds-bleed-figure/-code/-hero) to the measure between 768 and
+     1119px, making them no-ops in that range. */
+}
+
+/* mobile <768: 16px gutter, never less */
+@media (max-width: 767px) {
+  .ds-shell__main {
+    padding: var(--ds-space-6) var(--ds-gutter);
+  }
+  .ds-header,
+  .ds-tabrow {
+    padding-inline: var(--ds-gutter);
+  }
+  .ds-bleed-hero {
+    margin-inline: calc(-1 * var(--ds-gutter));
+  }
+  /* Vertical scroll is fine on mobile. Horizontal never is (02 §4). */
+  .ds-bleed-figure,
+  .ds-bleed-code {
+    max-width: 100%;
+  }
+}
+
+/* globals.css sets `html { scroll-behavior: smooth }`. That is the rule that
+   actually needs disabling — the previous version targeted the sidebar and
+   rail, which never had smooth scrolling in the first place. */
+
+/* ── Drawer trigger ────────────────────────────────────────────────────────
+   Visible only where the sidebar is not: below 1120px. Above it the real
+   sidebar renders and the trigger would be a duplicate control. */
+
+.ds-drawer-trigger {
+  display: none;
+}
+
+.ds-drawer-panel {
+  background: var(--ds-background);
+  color: var(--ds-foreground);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--ds-space-10) var(--ds-space-4) var(--ds-space-6);
+}
+
+@media (max-width: 1119px) {
+  .ds-drawer-trigger {
+    display: inline-flex;
+  }
+}
+
+/* ── Page header (universal, 00 §4a measured) ──────────────────────────── */
+
+.ds-page-header {
+  margin-bottom: var(--ds-space-10);
+}
+.ds-page-header .ds-eyebrow {
+  margin-bottom: var(--ds-space-2);
+}
+.ds-page-header .ds-dek {
+  margin-top: var(--ds-space-3);
+}
+.ds-page-header .ds-meta {
+  margin-top: var(--ds-space-3);
+}
+
+/* ── Table of contents (02 §6) ─────────────────────────────────────────── */
+
+.ds-toc__label {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-eyebrow-size);
+  letter-spacing: var(--ds-eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--ds-muted);
+  margin-bottom: var(--ds-space-3);
+}
+
+.ds-toc__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--ds-line-soft);
+}
+
+.ds-toc__list li[data-depth='1'] {
+  padding-left: var(--ds-space-3);
+}
+
+.ds-toc__link {
+  display: block;
+  padding: var(--ds-space-1) var(--ds-space-3);
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+  color: var(--ds-muted);
+  text-decoration: none;
+  /* 2px accent bar for the active entry, not a filled background — a fill
+     reads as a button (02 §6). */
+  border-left: 2px solid transparent;
+  margin-left: -1px;
+}
+
+.ds-toc__link:hover {
+  color: var(--ds-foreground);
+}
+
+.ds-toc__link.is-active {
+  color: var(--ds-foreground);
+  border-left-color: var(--ds-accent);
+}
+
+/* ── Hub cards ─────────────────────────────────────────────────────────── */
+
+.ds-cards {
+  list-style: none;
+  margin: 0 0 var(--ds-space-12);
+  padding: 0;
+  display: grid;
+  gap: var(--ds-space-4);
+}
+
+.ds-cards[data-ds-card-layout='grid'][data-ds-card-columns='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ds-cards[data-ds-card-layout='grid'][data-ds-card-columns='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* dub.co/help pattern: one decision per full-width row. */
+.ds-cards[data-ds-card-layout='rows'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ds-card {
+  margin: 0;
+}
+
+.ds-card__link {
+  display: flex;
+  gap: var(--ds-space-3);
+  align-items: flex-start;
+  height: 100%;
+  padding: var(--ds-space-4);
+  background: var(--ds-surface);
+  /* --ds-line is a hairline for dividing prose; as the ONLY boundary of an
+     interactive card it measured 1.3:1 against the ground, below the 3:1
+     non-text minimum. A filled surface carries the boundary instead, with
+     the border as reinforcement. */
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-strong);
+  color: var(--ds-foreground);
+  text-decoration: none;
+  transition: background var(--ds-duration-fast, 150ms) ease;
+}
+
+.ds-card__link:hover {
+  background: var(--ds-hover);
+}
+
+.ds-card__icon {
+  color: var(--ds-accent);
+  display: inline-flex;
+  flex: none;
+}
+
+.ds-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+  min-width: 0;
+}
+
+.ds-card__title {
+  font-weight: 600;
+}
+
+.ds-card__desc {
+  color: var(--ds-muted);
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+}
+
+/* Cards stack below tablet regardless of declared columns. */
+@media (max-width: 767px) {
+  .ds-cards[data-ds-card-layout='grid'][data-ds-card-columns='2'],
+  .ds-cards[data-ds-card-layout='grid'][data-ds-card-columns='3'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── Sidebar navigation (02 §7) ────────────────────────────────────────── */
+
+.ds-nav__group + .ds-nav__group {
+  margin-top: var(--ds-space-4);
+}
+
+.ds-nav__trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  width: 100%;
+  padding: var(--ds-space-1) 0;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-body-sm-size);
+  font-weight: 600;
+  color: var(--ds-foreground);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ds-nav__chevron {
+  flex: none;
+  color: var(--ds-dim);
+  transition: transform var(--ds-duration-fast, 150ms) ease;
+}
+.ds-nav__trigger[data-state='open'] .ds-nav__chevron {
+  transform: rotate(90deg);
+}
+
+.ds-nav__count {
+  margin-left: auto;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  /* --ds-muted, NOT --ds-dim. This is a visible, meaningful number that is
+     not aria-hidden, at --ds-meta-size (13px) — under the 18.66px threshold,
+     so WCAG 1.4.3 wants 4.5. --ds-dim's own floor is 3.0; using --ds-muted
+     keeps 13px metadata above 4.5:1 across all themes.
+     Sibling .ds-nav__chevron keeps --ds-dim: it IS aria-hidden decoration,
+     so the 3.0 floor is the right one for it. */
+  color: var(--ds-muted);
+}
+
+.ds-nav__list {
+  list-style: none;
+  margin: var(--ds-space-1) 0 0;
+  padding: 0 0 0 var(--ds-space-4);
+  border-left: 1px solid var(--ds-line-soft);
+}
+
+.ds-nav__link {
+  display: block;
+  padding: var(--ds-space-1) var(--ds-space-3);
+  margin-left: -1px;
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+  color: var(--ds-muted);
+  text-decoration: none;
+  /* Same 2px accent bar as the TOC: active state is a permitted accent slot,
+     a filled pill is not. */
+  border-left: 2px solid transparent;
+}
+
+.ds-nav__link:hover {
+  color: var(--ds-foreground);
+}
+
+.ds-nav__link.is-current {
+  color: var(--ds-foreground);
+  font-weight: 500;
+  border-left-color: var(--ds-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-nav__chevron {
+    transition: none;
+  }
+}
+
+/* ── Intent router (consumer hub) ──────────────────────────────────────── */
+
+.ds-intents {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  margin: 0 0 var(--ds-space-12);
+  padding: 0;
+}
+
+.ds-intent {
+  display: inline-flex;
+  padding: var(--ds-space-2) var(--ds-space-4);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-pill, 9999px);
+  /* Same reasoning as .ds-card__link: the border alone was 1.3:1. */
+  background: var(--ds-surface-strong);
+  color: var(--ds-foreground);
+  font-size: var(--ds-body-sm-size);
+  text-decoration: none;
+}
+
+.ds-intent:hover {
+  background: var(--ds-hover);
+}
+
+/* ── Decision table ────────────────────────────────────────────────────── */
+
+.ds-decision {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ds-body-sm-size);
+}
+
+.ds-decision th {
+  text-align: left;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-eyebrow-size);
+  letter-spacing: var(--ds-eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--ds-muted);
+  font-weight: 500;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border-bottom: 1px solid var(--ds-line);
+}
+
+.ds-decision td {
+  padding: var(--ds-space-3);
+  border-bottom: 1px solid var(--ds-line-soft);
+  vertical-align: top;
+}
+
+.ds-decision__gloss {
+  color: var(--ds-muted);
+}
+
+/* UX review 2026-09-27 #5 (revised): /help's chips and this quoted-question
+   "Which one do you need?" table are no longer the same questions — the two
+   now come from disjoint slug lists (lib/ds-help-index.ts HELP_CHIP_SLUGS /
+   HELP_DECISION_SLUGS), so the table is no longer a phone-only duplicate
+   and shows at every width, same as desktop. `.ds-help-decision` stays as
+   the wrapper class the phone-stacking rule below and its tests target; it
+   carries no display rule of its own. The table itself is kept inside its
+   `.ds-table-wrap` (DsDecisionTable) so it can't overflow the page at 390.
+   See tests/lib/ds-help-decision-phone.test.ts. */
+
+/* Phones: the decision table STACKS instead of scrolling. It is two columns
+   of prose ("if you're thinking…" → "go here"), and the article-table rule
+   below gives every cell a 12rem floor, so at 390px the two columns needed
+   384px of a 358px column: the destination column ran off the screen edge,
+   cut mid-word, with nothing signalling that it scrolled. A decision table
+   is a list of pairs, so on a phone each row becomes one: the thought, then
+   where to go. The column headings stay for screen readers only. */
+@media (max-width: 767px) {
+  .ds-article .ds-decision,
+  .ds-article .ds-decision :is(tbody, tr, td) {
+    display: block;
+    overflow: visible;
+  }
+  .ds-article .ds-decision thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ds-article .ds-decision tr {
+    padding-block: var(--ds-space-3);
+    border-bottom: 1px solid var(--ds-line-soft);
+  }
+  .ds-article .ds-decision tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .ds-article .ds-decision td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .ds-article .ds-decision td + td {
+    margin-top: var(--ds-space-1);
+  }
+}
+
+/* ── Escalation ────────────────────────────────────────────────────────── */
+
+.ds-escalate {
+  margin-top: var(--ds-space-12);
+  padding: var(--ds-space-4);
+  background: var(--ds-surface-strong);
+  border-radius: var(--ds-radius-md);
+  color: var(--ds-muted);
+}
+
+/* Drawer-only chrome: exists purely to host the hamburger below 1120, so it
+   must not reserve a sticky 56px band at desktop width where the trigger is
+   hidden. */
+.ds-header--drawer-only {
+  display: none;
+  height: auto;
+  padding-block: var(--ds-space-2);
+}
+@media (max-width: 1119px) {
+  .ds-header--drawer-only {
+    display: flex;
+  }
+}
+
+/* ── Header chrome ─────────────────────────────────────────────────────── */
+
+.ds-wordmark {
+  font-weight: 600;
+  font-size: var(--ds-body-size);
+  color: var(--ds-foreground);
+  text-decoration: none;
+  flex: none;
+}
+
+.ds-tabs {
+  display: flex;
+  gap: var(--ds-space-4);
+  margin-left: var(--ds-space-4);
+}
+
+.ds-tab {
+  font-size: var(--ds-body-sm-size);
+  color: var(--ds-muted);
+  text-decoration: none;
+  padding-block: var(--ds-space-1);
+  border-bottom: 2px solid transparent;
+}
+.ds-tab:hover {
+  color: var(--ds-foreground);
+}
+.ds-tab[aria-current='page'] {
+  color: var(--ds-foreground);
+  border-bottom-color: var(--ds-accent);
+}
+
+.ds-header__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+/* ── Breadcrumb ────────────────────────────────────────────────────────── */
+
+.ds-breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  list-style: none;
+  margin: 0 0 var(--ds-space-4);
+  padding: 0;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  color: var(--ds-muted);
+}
+.ds-breadcrumb li {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.ds-breadcrumb a {
+  color: var(--ds-muted);
+  text-decoration: none;
+}
+.ds-breadcrumb a:hover {
+  color: var(--ds-foreground);
+}
+.ds-breadcrumb__sep {
+  color: var(--ds-dim);
+}
+
+/* ── Article footer: related, pager, feedback ──────────────────────────── */
+
+.ds-related {
+  margin-top: var(--ds-space-12);
+  padding-top: var(--ds-space-6);
+  border-top: 1px solid var(--ds-line-soft);
+}
+.ds-related__title {
+  font-family: var(--ds-font-mono) !important;
+  font-size: var(--ds-eyebrow-size) !important;
+  letter-spacing: var(--ds-eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--ds-muted);
+  margin: 0 0 var(--ds-space-3) !important;
+  font-weight: 500;
+}
+.ds-related ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--ds-space-2);
+}
+
+.ds-pager {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ds-space-4);
+  margin-top: var(--ds-space-10);
+}
+.ds-pager__link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+  padding: var(--ds-space-4);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-strong);
+  color: var(--ds-foreground);
+  text-decoration: none;
+}
+.ds-pager__link:hover {
+  background: var(--ds-hover);
+}
+.ds-pager__link--next {
+  text-align: right;
+}
+.ds-pager__title {
+  font-weight: 600;
+}
+
+.ds-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-3);
+  margin-top: var(--ds-space-12);
+  padding-top: var(--ds-space-6);
+  border-top: 1px solid var(--ds-line-soft);
+}
+.ds-feedback--why {
+  flex-direction: column;
+  align-items: stretch;
+}
+.ds-feedback__reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ds-feedback__reasons legend {
+  margin-bottom: var(--ds-space-2);
+}
+.ds-feedback__comment {
+  width: 100%;
+  max-width: 40rem;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--ds-line-strong);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface);
+  color: var(--ds-foreground);
+  font: inherit;
+}
+.ds-feedback__actions {
+  display: flex;
+  gap: var(--ds-space-2);
+}
+
+/* ── Footer ────────────────────────────────────────────────────────────── */
+
+.ds-footer {
+  margin-top: var(--ds-space-16);
+  padding: var(--ds-space-6) var(--ds-space-6) var(--ds-space-12);
+  border-top: 1px solid var(--ds-line-soft);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-4);
+}
+.ds-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-4);
+  font-size: var(--ds-body-sm-size);
+}
+.ds-footer a {
+  color: var(--ds-muted);
+  text-decoration: none;
+}
+.ds-footer a:hover {
+  color: var(--ds-foreground);
+}
+/* Only the copyright note is pushed right. This was `.ds-footer p`, which
+   also caught the signup pitch and stranded it at the far end of the band —
+   the label at x=24 and its hint at x=835, reading as two unrelated
+   fragments. */
+.ds-footer__note {
+  margin: 0 0 0 auto;
+}
+.ds-footer p:not(.ds-footer__note) {
+  margin: 0;
+}
+
+@media (max-width: 767px) {
+  .ds-pager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds-pager__link--next {
+    text-align: left;
+  }
+  .ds-footer {
+    padding-inline: var(--ds-gutter);
+  }
+  .ds-footer p:not(.ds-footer__note) {
+    margin-left: 0;
+  }
+}
+
+/* Mobile chrome collapse (02 §4: "header collapses to logo + search + menu").
+   P4 shipped tabs and the theme control into a 56px header, which pushed
+   /docs to 530px at a 320px viewport. Both are hidden on mobile; the drawer
+   carries navigation there. */
+@media (max-width: 767px) {
+  .ds-tabs {
+    display: none;
+  }
+  .ds-header__actions {
+    gap: var(--ds-space-1);
+  }
+  .ds-header {
+    gap: var(--ds-space-2);
+  }
+  .ds-wordmark {
+    font-size: var(--ds-body-sm-size);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Skip link + mobile section navigation
+   -------------------------------------------------------------------------- */
+
+/* The skip link used to exist only on the marketing header, so moving routes
+   onto the DS header would have silently removed the site's only one. */
+.ds-skip {
+  position: absolute;
+  left: -9999px;
+  z-index: 20;
+  padding: var(--ds-space-2) var(--ds-space-4);
+  background: var(--ds-cta-fill);
+  color: var(--ds-cta-label);
+  border-radius: var(--ds-radius-sm);
+  text-decoration: none;
+}
+.ds-skip:focus {
+  left: var(--ds-space-4);
+  top: var(--ds-space-2);
+}
+
+/* Mobile navigation. Shown only where the desktop tab row is hidden, so the
+   two can never both be present. */
+.ds-mobilenav__trigger {
+  display: none;
+  flex: none;
+}
+@media (max-width: 767px) {
+  .ds-mobilenav__trigger {
+    display: inline-flex;
+  }
+}
+/* ...and wherever the SIDEBAR is not. The drawer holds the page's tree as
+   well as the tabs, and the sidebar hides below 1120px, so between 768 and
+   1119 a docs page had neither: no sidebar, no trigger, no way to reach any
+   other page in the section. Scoped to shells that HAVE a sidebar, so a
+   page without one keeps the tab row as its only navigation there. */
+@media (max-width: 1119px) {
+  .ds-surface:has(.ds-shell[data-ds-sidebar='yes']) .ds-mobilenav__trigger {
+    display: inline-flex;
+  }
+}
+
+.ds-mobilenav {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  background: var(--ds-background);
+  /* The sheet portals into the scope root's container, but the DS role
+     tokens are set here explicitly so the panel never inherits a host
+     palette, even when rendered outside a scope root. */
+  color: var(--ds-foreground);
+}
+.ds-mobilenav__head {
+  padding: var(--ds-space-4);
+  border-bottom: 1px solid var(--ds-line);
+}
+.ds-mobilenav__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-body-size);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ds-foreground);
+}
+.ds-mobilenav__search {
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-bottom: 1px solid var(--ds-line-soft);
+}
+.ds-mobilenav__nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--ds-space-2) var(--ds-space-4);
+}
+.ds-mobilenav__link {
+  display: flex;
+  align-items: center;
+  /* 44px: a touch target, not a text link. */
+  min-height: 2.75rem;
+  padding: 0 var(--ds-space-2);
+  border-radius: var(--ds-radius-sm);
+  color: var(--ds-foreground);
+  font-size: var(--ds-body-size);
+  font-weight: 500;
+}
+.ds-mobilenav__link:hover {
+  background: var(--ds-hover);
+}
+.ds-mobilenav__link[aria-current='page'] {
+  /* Colour alone cannot carry this. `neutral` has no distinct accent, so an
+     accent-only rule marked the current section invisibly — it looked
+     identical to the other four. Weight plus a rule works in every theme,
+     and does not depend on hue at all. */
+  color: var(--ds-foreground);
+  font-weight: 650;
+  box-shadow: inset 2px 0 0 var(--ds-accent);
+  background: var(--ds-hover);
+}
+/* The current section's tree, indented under it. The rule on the left is
+   what says "these belong to the section above" without a second heading. */
+.ds-mobilenav__tree {
+  margin: var(--ds-space-1) 0 var(--ds-space-3) var(--ds-space-3);
+  padding-left: var(--ds-space-3);
+  border-left: 1px solid var(--ds-line);
+}
+.ds-mobilenav__tree .ds-nav__trigger,
+.ds-mobilenav__tree .ds-nav__link {
+  font-size: var(--ds-body-sm-size);
+}
+.ds-mobilenav__utils {
+  display: flex;
+  gap: var(--ds-space-4);
+  padding: var(--ds-space-4);
+  border-top: 1px solid var(--ds-line);
+}
+.ds-mobilenav__util {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-height: 2.75rem;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-meta-size);
+  color: var(--ds-muted);
+}
+.ds-mobilenav__util:hover {
+  color: var(--ds-foreground);
+}
+
+/* Wordmark now carries the mark as well as the name. */
+.ds-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.ds-wordmark__mark {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------------------
+   Changelog
+   ---------------------------------------------------------------------------
+   A changelog is read as a stream, so the index renders entries inline and
+   the release page adds only prose. Both share these rules.
+
+   .ds-change__kind is a LABEL, not a link or a control: the tone tints the
+   TEXT only — no fill, no pill. The kind is spelled out, so colour is never
+   the only carrier, and the fixed-width column is what makes the list
+   scannable rather than a background shape.
+
+   The attribute is data-ds-change, NOT data-ds-tone: the latter is claimed by
+   the Callout rebind, whose tinted-block rule is !important and turned these
+   labels into stretched pills.
+   -------------------------------------------------------------------------- */
+
+.ds-release + .ds-release {
+  margin-top: var(--ds-space-10);
+  padding-top: var(--ds-space-10);
+  border-top: 1px solid var(--ds-line);
+}
+
+.ds-release__head {
+  margin-bottom: var(--ds-space-2);
+}
+
+.ds-release__version {
+  font-family: var(--ds-font-mono);
+}
+
+/* Reset the prose list treatment: these carry a ds- class, so the denylist
+   in ds-tokens.css already exempts them from markers and indent. Stated
+   explicitly because a changelog entry list is the one place where a reader
+   would otherwise expect bullets. */
+.ds-changes {
+  list-style: none;
+  margin: var(--ds-space-4) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+
+.ds-change {
+  display: flex;
+  gap: var(--ds-space-3);
+  align-items: baseline;
+}
+
+.ds-change__kind {
+  flex: none;
+  min-width: 4.75rem;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-eyebrow-size);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ds-change__kind[data-ds-change='success'] {
+  color: var(--ds-success);
+}
+.ds-change__kind[data-ds-change='info'] {
+  color: var(--ds-info);
+}
+.ds-change__kind[data-ds-change='warning'] {
+  color: var(--ds-warning);
+}
+.ds-change__kind[data-ds-change='danger'] {
+  color: var(--ds-danger);
+}
+
+/* The label column wraps under the summary on a phone rather than
+   squeezing the summary to a few words per line. */
+@media (max-width: 480px) {
+  .ds-change {
+    flex-direction: column;
+    gap: var(--ds-space-1);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Prose tables
+   ---------------------------------------------------------------------------
+   There was no styling for an MDX-authored table at all — only the bespoke
+   .ds-decision component — so every table in a doc fell back to browser
+   defaults: centred th against left-aligned td, no padding, no column
+   control. On /docs/visual-vocabulary the result was rows that visually
+   interleaved and a --ds-foreground token broken across two lines.
+   -------------------------------------------------------------------------- */
+
+/* PROSE tables only. A data table (analytics .an-table, ops .ops-table,
+   .ds-data-table, chart twins) opts out with a `data-table` attribute:
+   these rules — above all the phone `td { min-width: 12rem }` floor — made
+   a 4-column numeric table 600px wide and hid its numbers in a scroller.
+   `:where()` keeps each selector's specificity exactly what it was before
+   the opt-out, so nothing that used to override a prose rule stops doing so. */
+.ds-article table:where(:not([data-table])) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: var(--ds-space-6) 0;
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+  /* auto, not fixed: these tables are authored in Markdown with no column
+     hints, so the content has to decide the widths. */
+  table-layout: auto;
+}
+
+.ds-article :where(table:not([data-table])) :is(th, td) {
+  /* Headers align with their column, always. A centred th over a
+     left-aligned td reads as two different tables. */
+  text-align: left;
+  vertical-align: top;
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-bottom: 1px solid var(--ds-line-soft);
+}
+.ds-article :where(table:not([data-table])) :is(th, td):first-child {
+  padding-left: 0;
+}
+.ds-article :where(table:not([data-table])) :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.ds-article :where(table:not([data-table])) th {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-eyebrow-size);
+  line-height: var(--ds-eyebrow-lh);
+  letter-spacing: var(--ds-eyebrow-tracking);
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--ds-muted);
+  border-bottom: 1px solid var(--ds-line);
+  white-space: nowrap;
+}
+/* A header whose content is <code> (a capability code, an env var) is an
+   identifier: it keeps its case and loses the eyebrow tracking, so it reads
+   as the exact string someone types or greps for ("ops.view", never
+   "OPS.VIEW"). Eyebrow size and colour stay. */
+.ds-article :where(table:not([data-table])) th:has(> code) {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.ds-article :where(table:not([data-table])) tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+/* A token name is one word. Breaking `--ds-foreground` after `--ds-` makes
+   it unreadable AND unsearchable, and it is the single most common inline
+   code in these docs.
+
+   In PROSE this is `overflow-wrap: anywhere`, not `white-space: nowrap`.
+   Both refuse to break a token on a line that can hold it; they differ only
+   when it cannot. `nowrap` then pushes the token past the viewport and the
+   whole PAGE scrolls sideways — measured at 320px on /docs/getting-started,
+   where the inline `tests/lib/app-content-types.test.ts` is 314px wide and
+   took scrollWidth to 364. `anywhere` breaks that one token instead. A
+   broken token is bad; a horizontally scrolling article is worse, and it
+   breaks every other line on the page too.
+
+   Table cells keep `nowrap`: they are not prose, and something below has its
+   own `overflow-x: auto` under the tablet breakpoint — the `.ds-table-wrap`
+   around a table rendered through the MDX pipeline, or the table itself when
+   nothing wraps it — so a long cell scrolls THAT rather than the page.
+   The exception is `.ds-kv` (the compliance key/value tables, #332, below),
+   whose code paths wrap anywhere so the table never scrolls. */
+.ds-article :where(table:not([data-table])) :is(th, td) code {
+  white-space: nowrap;
+}
+.ds-article :is(p, li) code {
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: none;
+}
+
+/* Long prose cells still need to wrap; only the code inside them may not. */
+.ds-article :where(table:not([data-table])) td {
+  overflow-wrap: break-word;
+}
+
+/* Below the tablet breakpoint a table with a THIRD column cannot shrink
+   without becoming unreadable, so its columns hold a floor width and it
+   overflows — but a 2-column key/value table has no such problem: its value
+   cell can always wrap instead (`overflow-wrap: break-word` on `td`,
+   above), so the floor is gated on a third column via
+   `:has(tr > :nth-child(3))` inside the existing `:where()` (specificity
+   unchanged — the opt-out this file already uses). `:nth-child(3)` counts
+   ANY third cell in a row, `th` or `td`, so a row-header column still
+   counts, and it is unaffected by `colspan`. Without `:has()` support
+   (older browsers) the floor simply never applies, so a 3+-column table
+   just wraps too — that fails safe: it's today's DESKTOP behaviour carried
+   to a narrow width, not a new failure mode.
+
+   Measured at 390px: the
+   `.ds-table-wrap` is 358px wide (390 minus the 16px article gutter on each
+   side), and two floored columns need 2 * 192 = 384px — 26px more than the
+   wrap has — so every 2-column table clipped its value column at the right
+   edge with no scroll hint (e.g. /docs/routes-reference, every
+   /docs/metrics-* table).
+
+   Most non-data-table `<table>`s here are wrapped in `.ds-table-wrap`
+   (components/ds/DsTableWrap.tsx via the mdx `table` override, or
+   DsIntentRouter's decision table), which already has an unconditional
+   `overflow-x: auto` (scoped to `.ds-article`, above) — a WRAPPED table must
+   NOT also scroll itself, or it would swallow its own overflow before the
+   wrap's `scrollWidth` ever saw it, so DsTableWrap could never detect the
+   overflow it exists to react to (this rule used to be that inner,
+   unfocusable scroller axe flagged 28 times, UX review #1, #2).
+   `display: block` is now gated together with the floor: it is only what
+   lets the child `td` min-width floor force a 3+-column table wider than
+   its column, so the overflow actually happens; a 2-column table has no
+   floor to force, so it keeps ordinary table layout and just wraps.
+
+   A 2-column table can still scroll when an inline `code` cell won't break
+   (`:is(th, td) code { white-space: nowrap }`, above) — every
+   /docs/compliance-reference table is like this: its overflow comes from a
+   long `code` value (a file path, a test path), NOT from the label cell,
+   which wraps by default (the `td` rule below applies to 3+ columns
+   only). That is correct, sanctioned scrolling — DsTableWrap makes it a
+   focusable named region — not clipping. The compliance tables no longer
+   do it: their code wraps anywhere and they stack below 600px (the
+   #332 `.ds-kv` rules, below).
+
+   Not every table goes through the MDX pipeline, though — a raw JSX table
+   rendered outside it (e.g. a preview-body component that isn't compiled
+   from MDX) is never wrapped in `.ds-table-wrap`, so it has no other scroll
+   owner: it keeps its OWN `display: block` and `overflow-x` at every column
+   count (`overflow` does nothing on a `display: table` box, and a 2-column
+   table with a long nowrap `code` cell can overflow too), or the table would
+   scroll the PAGE instead of itself (tests/e2e/ds-wide-content.spec.js
+   "at 390px wide tables scroll inside themselves, never the page"). */
+@media (max-width: 767px) {
+  .ds-article table:where(:not([data-table]):has(tr > :nth-child(3))) {
+    display: block;
+  }
+  .ds-article :where(table:not([data-table]):has(tr > :nth-child(3))) :is(th, td) {
+    white-space: nowrap;
+  }
+  .ds-article :where(table:not([data-table]):has(tr > :nth-child(3))) td {
+    white-space: normal;
+    min-width: 12rem;
+  }
+  .ds-article :where(table:not([data-table])):not(.ds-table-wrap > table) {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+/* UX review 2026-09-27 #10: the compliance-reference generator wraps every
+   rule's key/value table in .ds-kv (scripts/docs-reference/compliance.ts).
+   Without a shared owner, each of the 10 tables sized its own label column
+   from its own content ("Enforced by" vs "Proved by" vs "Floor (people)"),
+   so the column edge visibly jumped down the page. Scoped to .ds-kv, not
+   every prose table, because an ordinary two-column table elsewhere may
+   want its own natural width. */
+.ds-article .ds-kv tbody td:where(:first-child) {
+  width: 11rem;
+}
+
+/* Visually-hidden `.ds-kv` header row:
+   The generated header row (`['Field', 'Value']`, each wrapped in a
+   `.ds-kv__label` span) stays in the accessibility tree with native
+   `table-header-group`/`table-row`/`table-cell` display so Safari/VoiceOver
+   preserve full table semantics (unlike `display: none` or blockifying `thead`).
+   Hiding lives on the inner `.ds-kv__label` span (1x1px, clipped, out of flow
+   via `position: absolute`) rather than `font-size: 0` on the cell, so screen
+   readers still announce real non-empty header text while the `<th>` box itself
+   contributes zero visible height or border.
+   Specificity: `.ds-article .ds-kv thead th` is (0,2,2), beating prose table
+   defaults regardless of source order. */
+.ds-article .ds-kv thead th {
+  padding: 0;
+  border: 0;
+  height: 0;
+  line-height: 0;
+}
+
+/* Standard visually-hidden text (matches `.ds-data-sr`, app/ds-data.css):
+   1px, clipped to a zero rect, taken out of flow via `position: absolute`
+   so it contributes nothing to its parent cell's box (no explicit `top`/
+   `left` — see the `.ds-article .ds-kv thead th` comment above for why that
+   needs no positioned ancestor). Used only inside a `.ds-kv` header cell
+   (compliance.ts wraps each header's text in this span, `table(...,
+   { rawHeaders: true })` so `mdx.ts` doesn't escape the JSX) so a screen
+   reader gets real, non-empty header text instead of an empty `<th>`. */
+.ds-kv__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* D1 UX follow-up (after #332): a rule's kv table kept the prose table's
+   full `margin: var(--ds-space-6) 0` on top of the PRECEDING PARAGRAPH's own
+   bottom margin, so the gap between the rule prose and its table read much
+   larger than the gap anywhere else on /docs/compliance-reference. Only the
+   top margin needs trimming — the bottom margin still separates the table
+   from whatever follows it, same as every other prose table. (0,2,1) beats
+   the prose default's effective (0,1,1) (`:where()` contributes zero
+   specificity) without touching the stacked/side-by-side rules, which
+   target descendant cells, not the table's own margin. */
+.ds-article .ds-kv table {
+  margin-top: var(--ds-space-3);
+}
+
+/* Responsive key/value tables: code paths wrap anywhere at every width so the
+   side-by-side layout never scrolls horizontally. Below 600px of the
+   `ds-scroll` container width (matching the 632px desktop measure without
+   stacking on desktop), rows stack vertically with the label as an eyebrow
+   above the value while keeping `.ds-kv` thead on native table display. */
+.ds-kv .ds-scroll :is(th, td) code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container ds-scroll (max-width: 599px) {
+  .ds-kv .ds-scroll table,
+  .ds-kv .ds-scroll tbody,
+  .ds-kv .ds-scroll tr,
+  .ds-kv .ds-scroll :is(th, td) {
+    display: block;
+    width: auto;
+  }
+  /* The generic `tr`/`:is(th, td)` blockify rule just above
+     also matches the `.ds-kv` table's OWN thead (it isn't scoped to
+     tbody), which would undo the native-table-display guarantee the
+     `.ds-article .ds-kv thead th` rule above depends on, right when a
+     narrow viewport needs it most. These three restore thead/tr/th to
+     their native table roles specifically for the header — one more
+     element term than the generic rules (`.ds-kv .ds-scroll thead tr` and
+     `.ds-kv .ds-scroll thead th` are (0,2,2) vs. the generic (0,2,1)), so
+     they win regardless of source order. The header cells' own zero
+     padding/border/height/line-height (unconditional, above) still applies
+     unchanged — nothing here touches those properties — so the header
+     stays a real, zero-size table row at every width, not only above the
+     600px stack breakpoint. */
+  .ds-kv .ds-scroll thead {
+    display: table-header-group;
+  }
+  .ds-kv .ds-scroll thead tr {
+    display: table-row;
+  }
+  .ds-kv .ds-scroll thead th {
+    display: table-cell;
+  }
+  .ds-kv .ds-scroll tbody tr {
+    padding: var(--ds-space-3) 0;
+    border-bottom: 1px solid var(--ds-line-soft);
+  }
+  .ds-kv .ds-scroll tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .ds-kv .ds-scroll tbody :is(th, td) {
+    width: auto;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    min-width: 0;
+  }
+  .ds-kv .ds-scroll tbody tr > :first-child {
+    margin-bottom: var(--ds-space-1);
+    font-family: var(--ds-font-mono);
+    font-size: var(--ds-eyebrow-size);
+    line-height: var(--ds-eyebrow-lh);
+    letter-spacing: var(--ds-eyebrow-tracking);
+    text-transform: uppercase;
+    color: var(--ds-muted);
+  }
+}
+
+/* Footer identity line. The mark sits with the copyright rather than as a
+   second lockup — the header already carries the full one. */
+.ds-footer__note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+/* ── Footer split band ─────────────────────────────────────────────────────
+   Two independent measures rather than one span: the brand says what the
+   site is, the capture owns its own column and its own width. The form no
+   longer inherits --ds-measure (68rem in this footer), which is what made
+   the email input 970px wide at 1440. */
+.ds-footer__band {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 30rem);
+  align-items: center;
+  gap: var(--ds-space-6);
+  margin-bottom: var(--ds-space-6);
+  padding-bottom: var(--ds-space-6);
+  border-bottom: 1px solid var(--ds-line-soft);
+}
+.ds-footer__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-width: 0;
+}
+.ds-footer__brand-mark {
+  color: var(--ds-foreground);
+  flex-shrink: 0;
+}
+.ds-footer__pitch {
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+  color: var(--ds-muted);
+}
+
+@media (max-width: 899px) {
+  /* One column below 900, not 768: at 768 the 480px capture track left the
+     brand column 216px, which wrapped the pitch to three lines next to the
+     mark. Two columns only once both actually fit. */
+  .ds-footer__band {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-4);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Footer email capture
+   ---------------------------------------------------------------------------
+   The one capture surface on the site, so it renders under every theme
+   family: role tokens only, no palette values, no fixed light/dark choices.
+
+   `flex-basis: 100%` gives it its OWN ROW inside .ds-footer's flex line. That
+   is deliberate rather than decorative — .ds-footer lays its children out in
+   one wrapping flex row and `.ds-footer p { margin-left: auto }` pushes the
+   copyright to the right edge. A third inline child would have competed with
+   that; a full-basis child leaves the existing nav/legal row exactly as it
+   was.
+
+   It stays visually quiet: a label, a line of copy, one field and one
+   button. A footer is not the place for a pitch panel.
+   -------------------------------------------------------------------------- */
+
+.ds-signup--footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  /* No max-width from --ds-measure: the grid track above owns the width.
+     Inheriting a page-layout token here is exactly what produced the 970px
+     input, and it would come back the next time a surface changes measure.
+     The band's border/padding replaces the ones that used to live here.
+
+     max-width is on the FORM, not only on the grid track, because below 900
+     the band collapses to one column and a track-only cap stops applying —
+     measured 602px at 768 with the track alone. A control caps itself. */
+  width: 100%;
+  max-width: 30rem;
+}
+
+.ds-signup__label {
+  font-size: var(--ds-eyebrow-size);
+  line-height: var(--ds-eyebrow-lh);
+  letter-spacing: var(--ds-eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--ds-muted);
+}
+
+.ds-signup__pitch {
+  margin: 0;
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+  color: var(--ds-muted);
+}
+
+.ds-signup__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  align-items: center;
+}
+
+.ds-signup__input {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  font: inherit;
+  font-size: var(--ds-body-sm-size);
+  color: var(--ds-foreground);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-line-strong);
+  border-radius: var(--ds-radius-sm);
+}
+
+.ds-signup__input::placeholder {
+  /* Same --ds-dim-on-small-text misuse as .ds-nav__count, and the DOM
+     contrast sweep could not see it: a walker samples element text, and
+     placeholder text belongs to a pseudo-element with no node to sample.
+     Found by auditing every --ds-dim usage rather than only the reported
+     ones. Placeholder text is informative, not decorative, so it takes the
+     4.5 floor. */
+  color: var(--ds-muted);
+}
+
+/* No outline reset anywhere in this block: the unlayered global
+   *:focus-visible ring in globals.css is the focus affordance, and a control
+   in the footer has no reason to opt out of it. */
+.ds-signup__submit {
+  /* 44px floor (WCAG 2.5.5). This is a plain <button>, not the shadcn
+     Button whose hit area was widened, so it carries its own minimum —
+     measured 43px before this, one pixel short. */
+  min-height: 2.75rem;
+  padding: var(--ds-space-2) var(--ds-space-4);
+  font: inherit;
+  font-size: var(--ds-body-sm-size);
+  color: var(--ds-cta-label);
+  background: var(--ds-cta-fill);
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius-sm);
+  cursor: pointer;
+}
+
+.ds-signup__submit:hover {
+  /* Darken the fill against the page rather than hard-coding a second
+     brand value, so every theme gets a consistent hover. */
+  background: color-mix(in oklab, var(--ds-cta-fill) 88%, var(--ds-foreground));
+}
+
+.ds-signup__submit:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.ds-signup__honeypot {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The status line is a live region and is always in the DOM, so it must
+   collapse to nothing when empty rather than reserving a blank row. The tone
+   tints TEXT only — the message is spelled out, so colour is never the sole
+   carrier of the outcome (00 §2). */
+.ds-signup__status {
+  margin: 0;
+  font-size: var(--ds-body-sm-size);
+  line-height: var(--ds-body-sm-lh);
+}
+
+.ds-signup__status:empty {
+  display: none;
+}
+
+.ds-signup__status[data-ds-signup='success'] {
+  color: var(--ds-success);
+}
+
+.ds-signup__status[data-ds-signup='danger'] {
+  color: var(--ds-danger);
+}
+
+.ds-signup__status[data-ds-signup='info'] {
+  color: var(--ds-muted);
+}
+
+@media (max-width: 767px) {
+  /* Controls, so 2.5.5 applies — grow the target, never the type. */
+  .ds-signup__input,
+  .ds-signup__submit {
+    min-height: 2.75rem;
+  }
+  .ds-signup__submit {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Touch targets
+   ---------------------------------------------------------------------------
+   Measured at 390: the search trigger was 30px tall, the nav trigger 36, the
+   footer links 25, the wordmark 25, the hero buttons 40 and the intent pills
+   43. WCAG 2.5.5 asks for 44x44.
+
+   This applies to CONTROLS only. Inline links inside a sentence are
+   deliberately excluded — 2.5.8 exempts them, and padding a prose link to
+   44px would wreck the line rhythm it sits in. The fix is to grow the
+   target, never the type, so nothing here changes a font size.
+   -------------------------------------------------------------------------- */
+@media (max-width: 767px) {
+  .ds-header .ds-mobilenav__trigger,
+  .ds-header .ds-header__actions > button,
+  .ds-header .ds-header__actions > a {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  /* The wordmark is the home link and the most-tapped thing in the header. */
+  .ds-wordmark {
+    min-height: 2.75rem;
+  }
+
+  /* Footer navigation and the article-footer related-topics list are control
+     lists, not prose — the 2.5.8 inline exemption does not apply. Widened
+     from `.ds-footer nav a` to `.ds-footer a` to match every link the base
+     rule at `.ds-footer a` (no padding) touches, not just the nav ones.
+     `min-height` + flex centering grows each link's own box without
+     touching the parent's declared `gap`, so the list rhythm is unchanged —
+     only each item gets taller. */
+  .ds-footer a,
+  .ds-related a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  /* Hero buttons and intent pills: pad, do not resize the label. */
+  .ds-hv-btn,
+  .ds-intent {
+    min-height: 2.75rem;
+  }
+
+  /* Form controls. Matched by exclusion, not by listing types: the blog
+     filter input declares no `type` at all, so an input[type='text']
+     selector never touched it. */
+  .ds-surface
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']),
+  .ds-surface select,
+  .ds-surface textarea {
+    min-height: 2.75rem;
+  }
+}

@@ -1,0 +1,38 @@
+[data-ds-theme='plat'] {
+  --ds-background: #ebe7e4;
+  --ds-color-scheme: light;
+  --ds-surface: #f4f2f0;
+  --ds-surface-strong: #e4dfda;
+  --ds-hover: #dcd6d1;
+  --ds-line: rgba(35, 45, 59, 0.14);
+  --ds-line-soft: rgba(35, 45, 59, 0.07);
+  --ds-line-strong: #7e7d7c;
+
+  --ds-foreground: #232d3b;
+  --ds-muted: #4c5768;
+  --ds-dim: #6d7686;
+
+  --ds-accent: #9c3d1f;
+  --ds-accent-quiet: color-mix(in oklab, #9c3d1f 10%, transparent);
+  --ds-cta-fill: #b0451f;
+  --ds-cta-label: #ffffff;
+  --ds-link: var(--ds-foreground);
+
+  --ds-success: #0b6041;
+  --ds-warning: #7d5100;
+  --ds-danger: #a8221b;
+  --ds-info: #1d57ad;
+
+  --ds-ground-pattern:
+    linear-gradient(to right, var(--ds-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ds-line) 1px, transparent 1px),
+    linear-gradient(to right, var(--ds-line-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ds-line-soft) 1px, transparent 1px);
+  --ds-ground-pattern-size: 32px 32px, 32px 32px, 8px 8px, 8px 8px;
+
+  --ds-display-style: italic;
+  --ds-font-display: var(--font-instrument-serif), Georgia, serif;
+  --ds-page-title-display-weight: 400; /* Instrument Serif is loaded at weight 400 only: 600 would be synthesised. Display-face titles only; sans titles keep --ds-page-title-weight (600) */
+  --ds-font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}

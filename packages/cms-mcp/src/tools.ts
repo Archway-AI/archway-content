@@ -1,0 +1,1519 @@
+import {
+  ContentApiError,
+  createContentApiService,
+  createContentReader,
+  generateSlug,
+  type ContentCreateDocumentInput,
+  type ContentDocumentDetail,
+} from '@archwayai/cms-core/content-api'
+import {
+  DEFAULT_TITLE_MAX,
+  baseDeclaresFaq,
+  descriptionMaxForBase,
+  isParseableDate,
+  resolveContentType,
+  slugInputProblem,
+  type ResolvedContentType,
+} from '@archwayai/cms-core/content-types'
+import {
+  dedupeSignal,
+  lintDraft,
+  type CorpusDoc,
+  type LintFinding,
+} from '@archwayai/cms-core/content-lint'
+import { buildNav, findCategorySlugClash } from '@archwayai/cms-core/docs-nav'
+import { buildLlmsFull, buildLlmsIndex, type LlmsDoc } from '@archwayai/cms-core/llms'
+import {
+  buildIndex,
+  groupMatches,
+  isSameOrBeforeToday,
+  revealDay,
+  searchDocs,
+  type SearchRawItem,
+} from '@archwayai/cms-core/search'
+import { getStudioStatus } from '@archwayai/cms-core/studio-status'
+import {
+  GitHubAppTokenError,
+  resolveInstallationToken,
+  type GitHubAppConfig,
+} from '@archwayai/cms-core/github-app-token'
+import type { GitHubContentWriterConfig } from '@archwayai/cms-core/content-writer'
+import { blocksToMdx, parseMdxToBlocks, validateMdx, type VBlock } from '@archwayai/mdx-blocks'
+import { buildDecisionCard, gateWrite } from './decision.ts'
+import {
+  HERO_PROVIDERS,
+  POST_CATEGORIES,
+  isPlainObject,
+  optBoolean,
+  optCategory,
+  optEnum,
+  optFaqArray,
+  optHeroInput,
+  optNumber,
+  optString,
+  optStringArray,
+  rejectUnknownKeys,
+  reqString,
+  validateVBlocks,
+  type ValidationResult,
+} from './schema.ts'
+
+export interface CmsToolContext {
+  contentRoot: string
+  provider: 'local' | 'github'
+  contentTypes: readonly ResolvedContentType[]
+  allowWrites: boolean
+  env: Record<string, string | undefined>
+  fetchImpl?: typeof fetch
+  github?: Required<GitHubContentWriterConfig>
+  now?: () => Date
+}
+
+export interface ToolAnnotations {
+  readOnlyHint: boolean
+  destructiveHint: boolean
+  idempotentHint: boolean
+  openWorldHint: boolean
+}
+
+export interface CmsToolDefinition<T = unknown> {
+  name: string
+  description: string
+  inputSchema: Record<string, unknown>
+  annotations: ToolAnnotations
+  validate: (raw: unknown) => ValidationResult<T>
+  execute: (args: T, ctx: CmsToolContext) => Promise<unknown>
+}
+
+export function isToolResultFailure(res: unknown): boolean {
+  if (!res || typeof res !== 'object' || Array.isArray(res)) return false
+  const rec = res as Record<string, unknown>
+  if (rec.ok === false || rec.valid === false) return true
+  if (
+    rec.status === 'writes_disabled' ||
+    rec.status === 'invalid_mdx' ||
+    rec.status === 'not_found' ||
+    rec.status === 'published_conflict' ||
+    rec.status === 'validation_error' ||
+    rec.status === 'error'
+  ) {
+    return true
+  }
+  if (typeof rec.error === 'string' && rec.error.length > 0) return true
+  return false
+}
+
+const READ_ONLY: ToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+}
+
+const DRAFT_WRITE: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+}
+
+function readGitHubAppConfigFromSuppliedEnv(
+  env: Record<string, string | undefined>,
+  apiBaseUrl: string
+): GitHubAppConfig | null {
+  const appId = env.GITHUB_APP_ID?.trim()
+  const rawKey = env.GITHUB_APP_PRIVATE_KEY?.trim()
+  const installationId = env.GITHUB_APP_INSTALLATION_ID?.trim()
+  if (!appId || !rawKey || !installationId) return null
+  return {
+    appId,
+    privateKey: rawKey.includes('\\n') ? rawKey.replace(/\\n/g, '\n') : rawKey,
+    installationId,
+    apiBaseUrl,
+  }
+}
+
+export function resolveGitHubConfigFromEnv(
+  env: Record<string, string | undefined>
+): Required<GitHubContentWriterConfig> {
+  const repo = env.GITHUB_CONTENT_REPO?.trim() ?? ''
+  const token = env.GITHUB_CONTENT_TOKEN?.trim() ?? ''
+  const apiBaseUrl = env.GITHUB_CONTENT_API_BASE_URL?.trim() || 'https://api.github.com'
+  const appConfig = readGitHubAppConfigFromSuppliedEnv(env, apiBaseUrl)
+
+  if (!repo) {
+    throw new ContentApiError(
+      'UNSUPPORTED_CONFIGURATION',
+      'GitHub content API requires GITHUB_CONTENT_REPO.'
+    )
+  }
+  if (!token && !appConfig) {
+    throw new ContentApiError(
+      'UNSUPPORTED_CONFIGURATION',
+      'GitHub content API requires GITHUB_CONTENT_TOKEN or a configured GitHub App (GITHUB_APP_*).'
+    )
+  }
+
+  const rawMode = env.GITHUB_CONTENT_MODE?.trim() || 'direct'
+  if (rawMode !== 'direct' && rawMode !== 'pull-request') {
+    throw new ContentApiError(
+      'UNSUPPORTED_CONFIGURATION',
+      `Invalid GITHUB_CONTENT_MODE "${rawMode}": expected "direct" or "pull-request".`
+    )
+  }
+
+  return {
+    repo,
+    token,
+    branch: env.GITHUB_CONTENT_BRANCH?.trim() || 'content',
+    // Preserve explicit empty string `""` (repository root), matching cms-core's `?? 'content'`.
+    basePath:
+      env.GITHUB_CONTENT_BASE_PATH !== undefined ? env.GITHUB_CONTENT_BASE_PATH.trim() : 'content',
+    apiBaseUrl,
+    mode: rawMode,
+    branchPrefix: env.GITHUB_CONTENT_BRANCH_PREFIX?.trim() || 'content',
+    deployBranch: env.GITHUB_DEPLOY_BRANCH?.trim() || '',
+  }
+}
+
+async function resolveEffectiveGitHubConfig(
+  ctx: CmsToolContext
+): Promise<Required<GitHubContentWriterConfig> | undefined> {
+  if (ctx.provider !== 'github') return undefined
+  const base: Required<GitHubContentWriterConfig> = ctx.github
+    ? { ...ctx.github }
+    : resolveGitHubConfigFromEnv(ctx.env)
+
+  const appConfig = readGitHubAppConfigFromSuppliedEnv(ctx.env, base.apiBaseUrl)
+  if (appConfig) {
+    try {
+      const minted = await resolveInstallationToken(appConfig, {
+        fetchImpl: ctx.fetchImpl,
+        now: ctx.now ? () => ctx.now!().getTime() : undefined,
+      })
+      base.token = minted
+    } catch (error) {
+      if (error instanceof GitHubAppTokenError) {
+        const suffix = error.status !== undefined ? ` (${error.status})` : ''
+        throw new ContentApiError(
+          error.status !== undefined && error.status >= 500
+            ? 'GITHUB_UNAVAILABLE'
+            : 'GITHUB_AUTH_FAILED',
+          `Could not mint a GitHub App installation token${suffix}; check GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID, and GITHUB_APP_PRIVATE_KEY.`
+        )
+      }
+      throw error
+    }
+  }
+
+  return base
+}
+
+async function makeReader(ctx: CmsToolContext) {
+  const github = await resolveEffectiveGitHubConfig(ctx)
+  return createContentReader({
+    contentRoot: ctx.contentRoot,
+    provider: ctx.provider,
+    fetchImpl: ctx.fetchImpl,
+    github,
+    contentTypes: ctx.contentTypes,
+  })
+}
+
+async function makeService(ctx: CmsToolContext) {
+  const github = await resolveEffectiveGitHubConfig(ctx)
+  return createContentApiService({
+    contentRoot: ctx.contentRoot,
+    provider: ctx.provider,
+    fetchImpl: ctx.fetchImpl,
+    github,
+    contentTypes: ctx.contentTypes,
+  })
+}
+
+function nowOf(ctx: CmsToolContext): Date {
+  return ctx.now ? ctx.now() : new Date()
+}
+
+function todayIsoDay(now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}-${pad(now.getUTCDate())}`
+}
+
+function summarizeFindings(findings: readonly LintFinding[]) {
+  let errors = 0
+  let warnings = 0
+  let infos = 0
+  for (const f of findings) {
+    if (f.level === 'error') errors += 1
+    else if (f.level === 'warn') warnings += 1
+    else infos += 1
+  }
+  return { errors, warnings, infos }
+}
+
+async function runDraftLint(
+  ctx: CmsToolContext,
+  input: {
+    collection: string
+    title: string
+    description: string
+    body: string
+    date?: string
+    permalink?: string
+    tags?: string[]
+    heroImage?: string
+    heroImageAlt?: string
+    faq?: { q?: string; a?: string }[]
+    checkCorpus: boolean
+    dedupeThreshold: number
+    excludeSlug?: string
+  }
+) {
+  const descriptor = resolveContentType(ctx.contentTypes, input.collection)
+  const mdx = validateMdx(input.body)
+  const now = nowOf(ctx)
+
+  const publishedSlugs = new Set<string>()
+  const publishedPaths = new Set<string>()
+  const scheduled = new Map<string, string>()
+  const corpus: CorpusDoc[] = []
+  const documentRoutePrefixes = [
+    ...new Set(ctx.contentTypes.map((t) => t.routeBase).filter((r) => r.length > 0)),
+  ]
+
+  if (input.checkCorpus) {
+    const reader = await makeReader(ctx)
+    const lists = await Promise.all(
+      ctx.contentTypes.map(async (t) => ({
+        type: t,
+        docs: await reader.listDocuments(t.name),
+      }))
+    )
+    for (const { type, docs } of lists) {
+      for (const d of docs) {
+        if (d.draft) continue
+        publishedPaths.add(d.permalink)
+        if (type.name === 'posts') publishedSlugs.add(d.slug)
+        if (d.date && !isSameOrBeforeToday(d.date, now)) {
+          scheduled.set(d.permalink, revealDay(d.date))
+        }
+        if (type.name === input.collection && d.slug !== input.excludeSlug) {
+          corpus.push({ slug: d.slug, title: d.title, body: d.body })
+        }
+      }
+    }
+  }
+
+  const lint = lintDraft({
+    body: input.body,
+    frontmatter: {
+      title: input.title,
+      description: input.description,
+      tags: input.tags,
+      heroImage: input.heroImage,
+      heroImageAlt: input.heroImageAlt,
+      faq: input.faq,
+    },
+    publishedSlugs,
+    // Explicitly pass `publishedPaths` + `documentRoutePrefixes: []` when corpus checking
+    // is disabled so cms-core does not fall back to its legacy `/blog/<slug>` check against
+    // an empty `publishedSlugs` set.
+    publishedPaths: input.checkCorpus ? publishedPaths : new Set<string>(),
+    documentRoutePrefixes: input.checkCorpus ? documentRoutePrefixes : [],
+    ...(input.checkCorpus ? { scheduled } : {}),
+    scheduledSource: { permalink: input.permalink, date: input.date },
+    descriptionMaxLength: descriptionMaxForBase(descriptor.base),
+    titleMaxLength: DEFAULT_TITLE_MAX,
+    faqDeclared: baseDeclaresFaq(descriptor.base),
+  })
+
+  const findings: LintFinding[] = [...lint.findings]
+  if (!mdx.ok) {
+    for (const err of mdx.errors ?? ['Invalid MDX syntax']) {
+      findings.unshift({
+        level: 'error',
+        code: 'invalid-mdx',
+        message: `MDX syntax error: ${err}`,
+      })
+    }
+  }
+
+  const dedupe = input.checkCorpus
+    ? dedupeSignal({ title: input.title, body: input.body }, corpus)
+    : { topSlug: null, score: 0 }
+
+  if (dedupe.topSlug && dedupe.score >= input.dedupeThreshold) {
+    findings.push({
+      level: 'warn',
+      code: 'lexical-duplicate',
+      message: `High lexical overlap with ${input.collection}/${dedupe.topSlug} (${dedupe.score.toFixed(2)}) — confirm this is not a duplicate`,
+    })
+  }
+
+  const summary = summarizeFindings(findings)
+  return {
+    ok: mdx.ok && lint.ok,
+    collection: input.collection,
+    mdx,
+    findings,
+    summary,
+    dedupe: {
+      topSlug: dedupe.topSlug,
+      score: Number(dedupe.score.toFixed(4)),
+      threshold: input.dedupeThreshold,
+    },
+  }
+}
+
+function readGroupField(doc: ContentDocumentDetail, groupBy: string): string | undefined {
+  const fromFields = Object.hasOwn(doc.fields, groupBy) ? doc.fields[groupBy] : undefined
+  if (typeof fromFields === 'string' && fromFields.trim()) return fromFields
+  if (groupBy === 'category' && typeof doc.category === 'string' && doc.category.trim()) {
+    return doc.category
+  }
+  return undefined
+}
+
+const FORBIDDEN_DRAFT_MSG =
+  'agents cannot set draft — all MCP/CLI writes force draft: true; publishing is human-gated'
+
+const HERO_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    src: { type: 'string', description: 'Image URL or path.' },
+    key: { type: 'string', description: 'Provider-specific asset key.' },
+    alt: { type: 'string', description: 'Required non-empty alt text.' },
+    width: { type: 'integer', minimum: 1 },
+    height: { type: 'integer', minimum: 1 },
+    provider: { type: 'string', enum: [...HERO_PROVIDERS] },
+  },
+}
+
+const FAQ_JSON_SCHEMA = {
+  type: 'array',
+  items: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['q', 'a'],
+    properties: {
+      q: { type: 'string' },
+      a: { type: 'string' },
+    },
+  },
+}
+
+export function createCmsTools(): Map<string, CmsToolDefinition<any>> {
+  const list: CmsToolDefinition<any>[] = [
+    // 1. cms_list_types
+    {
+      name: 'cms_list_types',
+      description:
+        'List active validated content types (built-in posts/pages plus any configured custom types) with dirs, routeBases, bases, and surfaces.',
+      annotations: READ_ONLY,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {},
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(raw, new Set(), issues)
+        return issues.length ? { ok: false, issues } : { ok: true, data: {} }
+      },
+      async execute(_args, ctx) {
+        return {
+          provider: ctx.provider,
+          contentTypes: ctx.contentTypes.map((t) => ({
+            name: t.name,
+            label: t.label,
+            dir: t.dir,
+            routeBase: t.routeBase,
+            base: typeof t.base === 'string' ? t.base : 'raw',
+            surfaces: t.surfaces,
+            ...(t.studio ? { studio: t.studio } : {}),
+          })),
+        }
+      },
+    },
+
+    // 2. cms_list_documents
+    {
+      name: 'cms_list_documents',
+      description:
+        'List documents in a registered content collection with optional status (draft|scheduled|published), substring query, and limit filters.',
+      annotations: READ_ONLY,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['collection'],
+        properties: {
+          collection: { type: 'string', description: 'Content type name, e.g. "posts" or "pages".' },
+          status: { type: 'string', enum: ['draft', 'scheduled', 'published'] },
+          query: { type: 'string', description: 'Case-insensitive substring filter over title, description, slug, and contentKey.' },
+          limit: { type: 'integer', minimum: 1, maximum: 500 },
+        },
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(raw, new Set(['collection', 'status', 'query', 'limit']), issues)
+        const collection = reqString(raw, 'collection', issues)
+        const status = optEnum(raw, 'status', ['draft', 'scheduled', 'published'] as const, issues)
+        const query = optString(raw, 'query', issues, { allowEmpty: true })
+        const limit = optNumber(raw, 'limit', issues, { integer: true, min: 1, max: 500 })
+        return issues.length
+          ? { ok: false, issues }
+          : { ok: true, data: { collection, status, query, limit } }
+      },
+      async execute(
+        args: { collection: string; status?: 'draft' | 'scheduled' | 'published'; query?: string; limit?: number },
+        ctx
+      ) {
+        resolveContentType(ctx.contentTypes, args.collection)
+        const reader = await makeReader(ctx)
+        const now = nowOf(ctx)
+        const docs = await reader.listDocuments(args.collection)
+        let rows = docs.map((d) => ({
+          slug: d.slug,
+          title: d.title,
+          description: d.description,
+          status: getStudioStatus({ draft: d.draft, date: d.date }, now),
+          draft: d.draft,
+          permalink: d.permalink,
+          ...(d.date ? { date: d.date } : {}),
+          ...(d.contentKey ? { contentKey: d.contentKey } : {}),
+          ...(d.workflow?.agent ? { agent: d.workflow.agent } : {}),
+        }))
+        if (args.status) rows = rows.filter((r) => r.status === args.status)
+        if (args.query && args.query.trim()) {
+          const needle = args.query.trim().toLowerCase()
+          rows = rows.filter((r) =>
+            [r.title, r.description, r.slug, r.contentKey ?? ''].join(' ').toLowerCase().includes(needle)
+          )
+        }
+        const total = rows.length
+        const sliced = args.limit ? rows.slice(0, args.limit) : rows
+        return {
+          collection: args.collection,
+          total,
+          returned: sliced.length,
+          documents: sliced,
+        }
+      },
+    },
+
+    // 3. cms_get_document
+    {
+      name: 'cms_get_document',
+      description:
+        'Fetch full document frontmatter, MDX body, studio status, and workflow metadata by slug or contentKey.',
+      annotations: READ_ONLY,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['collection'],
+        properties: {
+          collection: { type: 'string', description: 'Content type name.' },
+          slug: { type: 'string', description: 'Document slug (provide slug or contentKey).' },
+          contentKey: { type: 'string', description: 'Workflow contentKey (provide slug or contentKey).' },
+        },
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(raw, new Set(['collection', 'slug', 'contentKey']), issues)
+        const collection = reqString(raw, 'collection', issues)
+        const slug = optString(raw, 'slug', issues)
+        const contentKey = optString(raw, 'contentKey', issues)
+        if (!slug && !contentKey) {
+          issues.push('slug/contentKey: provide at least one of slug or contentKey')
+        }
+        return issues.length
+          ? { ok: false, issues }
+          : { ok: true, data: { collection, slug, contentKey } }
+      },
+      async execute(args: { collection: string; slug?: string; contentKey?: string }, ctx) {
+        resolveContentType(ctx.contentTypes, args.collection)
+        const reader = await makeReader(ctx)
+        const doc = args.slug
+          ? await reader.getDocumentBySlug(args.collection, args.slug)
+          : await reader.getDocumentByContentKey(args.collection, args.contentKey!)
+        if (!doc) {
+          return {
+            status: 'not_found',
+            message: `Document not found in "${args.collection}" for ${args.slug ? `slug "${args.slug}"` : `contentKey "${args.contentKey}"`}.`,
+          }
+        }
+        const status = getStudioStatus({ draft: doc.draft, date: doc.date }, nowOf(ctx))
+        return {
+          collection: args.collection,
+          status,
+          document: {
+            slug: doc.slug,
+            title: doc.title,
+            description: doc.description,
+            draft: doc.draft,
+            permalink: doc.permalink,
+            ...(doc.date ? { date: doc.date } : {}),
+            ...(doc.updatedAt ? { updatedAt: doc.updatedAt } : {}),
+            ...(doc.contentKey ? { contentKey: doc.contentKey } : {}),
+            ...(doc.author ? { author: doc.author } : {}),
+            ...(doc.category ? { category: doc.category } : {}),
+            ...(doc.tags ? { tags: doc.tags } : {}),
+            ...(doc.featured !== undefined ? { featured: doc.featured } : {}),
+            ...(doc.navLabel ? { navLabel: doc.navLabel } : {}),
+            ...(doc.showInNavigation !== undefined ? { showInNavigation: doc.showInNavigation } : {}),
+            ...(doc.order !== undefined ? { order: doc.order } : {}),
+            ...(doc.hero ? { hero: doc.hero } : {}),
+            ...(doc.faq ? { faq: doc.faq } : {}),
+            fields: doc.fields,
+            ...(doc.workflow ? { workflow: doc.workflow } : {}),
+            ...(doc.storedPath ? { storedPath: doc.storedPath } : {}),
+            ...(doc.storedVersion ? { storedVersion: doc.storedVersion } : {}),
+            body: doc.body,
+          },
+        }
+      },
+    },
+
+    // 4. cms_search
+    {
+      name: 'cms_search',
+      description:
+        'Run pure static search across one or more collections. Respects draft & future-date publish gates by default; set includeDrafts=true for editorial grounding.',
+      annotations: READ_ONLY,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['query'],
+        properties: {
+          query: { type: 'string', description: 'Search query (AND-of-terms substring match).' },
+          collections: { type: 'array', items: { type: 'string' }, description: 'Optional subset of content type names.' },
+          includeDrafts: { type: 'boolean', description: 'Include drafts and scheduled documents (default false).' },
+          maxPerGroup: { type: 'integer', minimum: 1, maximum: 50, description: 'Max matches returned per collection (default 6).' },
+        },
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(raw, new Set(['query', 'collections', 'includeDrafts', 'maxPerGroup']), issues)
+        const query = reqString(raw, 'query', issues)
+        const collections = optStringArray(raw, 'collections', issues)
+        const includeDrafts = optBoolean(raw, 'includeDrafts', issues) ?? false
+        const maxPerGroup = optNumber(raw, 'maxPerGroup', issues, { integer: true, min: 1, max: 50 }) ?? 6
+        return issues.length
+          ? { ok: false, issues }
+          : { ok: true, data: { query, collections, includeDrafts, maxPerGroup } }
+      },
+      async execute(
+        args: { query: string; collections?: string[]; includeDrafts: boolean; maxPerGroup: number },
+        ctx
+      ) {
+        const selected = args.collections?.length
+          ? args.collections.map((c) => resolveContentType(ctx.contentTypes, c))
+          : [...ctx.contentTypes]
+        const reader = await makeReader(ctx)
+        const now = nowOf(ctx)
+        const sources: Record<string, SearchRawItem[]> = {}
+        const labels: Record<string, string> = {}
+        const statusById = new Map<string, { draft: boolean; status: string }>()
+        const order = selected.map((t) => t.name)
+
+        await Promise.all(
+          selected.map(async (t) => {
+            labels[t.name] = t.label
+            const docs = await reader.listDocuments(t.name)
+            sources[t.name] = docs.map((d) => {
+              const id = `${t.name}:${d.slug}`
+              statusById.set(id, {
+                draft: d.draft,
+                status: getStudioStatus({ draft: d.draft, date: d.date }, now),
+              })
+              return {
+                slug: d.slug,
+                title: d.title,
+                description: d.description,
+                draft: args.includeDrafts ? false : d.draft,
+                permalink: d.permalink,
+                body: d.body,
+                date: args.includeDrafts ? undefined : d.date,
+              }
+            })
+          })
+        )
+
+        const index = buildIndex(sources, { order, labels, now })
+        const matches = searchDocs(index, args.query)
+        const grouped = groupMatches(matches, { order, labels, maxPerGroup: args.maxPerGroup })
+
+        return {
+          query: args.query,
+          includeDrafts: args.includeDrafts,
+          indexedCount: index.length,
+          totalMatches: matches.length,
+          groups: grouped.map((g) => ({
+            group: g.group,
+            groupLabel: g.groupLabel,
+            matches: g.matches.map((m) => {
+              const meta = statusById.get(m.doc.id)
+              return {
+                slug: m.doc.slug,
+                title: m.doc.title,
+                url: m.doc.url,
+                field: m.field,
+                score: m.score,
+                snippet: m.snippet.map((p) => p.text).join(''),
+                ...(meta ? { draft: meta.draft, status: meta.status } : {}),
+              }
+            }),
+          })),
+        }
+      },
+    },
+
+    // 5. cms_build_docs_nav
+    {
+      name: 'cms_build_docs_nav',
+      description:
+        'Build a flat two-level documentation/help sidebar navigation tree and report any category slug collisions.',
+      annotations: READ_ONLY,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['collection'],
+        properties: {
+          collection: { type: 'string', description: 'Collection name (e.g. "docs", "kb", "pages").' },
+          groupBy: { type: 'string', description: 'Frontmatter field to group by (default: type studio.groupBy or "section").' },
+          routeBase: { type: 'string', description: 'URL prefix without trailing slash (default: type routeBase).' },
+          groupOrder: { type: 'string', enum: ['first-seen', 'min-order'] },
+        },
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(raw, new Set(['collection', 'groupBy', 'routeBase', 'groupOrder']), issues)
+        const collection = reqString(raw, 'collection', issues)
+        const groupBy = optString(raw, 'groupBy', issues)
+        const routeBase = optString(raw, 'routeBase', issues, { allowEmpty: true })
+        const groupOrder = optEnum(raw, 'groupOrder', ['first-seen', 'min-order'] as const, issues) ?? 'first-seen'
+        return issues.length
+          ? { ok: false, issues }
+          : { ok: true, data: { collection, groupBy, routeBase, groupOrder } }
+      },
+      async execute(
+        args: { collection: string; groupBy?: string; routeBase?: string; groupOrder: 'first-seen' | 'min-order' },
+        ctx
+      ) {
+        const descriptor = resolveContentType(ctx.contentTypes, args.collection)
+        const groupBy = args.groupBy ?? descriptor.studio?.groupBy ?? 'section'
+        const routeBase = (args.routeBase ?? descriptor.routeBase).replace(/\/+$/, '')
+        const reader = await makeReader(ctx)
+        const docs = await reader.listDocuments(args.collection)
+        const entries = docs.map((d) => ({
+          slug: d.slug,
+          title: d.title,
+          navLabel: d.navLabel,
+          order: d.order,
+          draft: d.draft,
+          showInNavigation: d.showInNavigation,
+          section: readGroupField(d, groupBy),
+        }))
+        const groups = buildNav(entries, {
+          routeBase,
+          groupBy: 'section',
+          groupOrder: args.groupOrder,
+        })
+        const clash = findCategorySlugClash(groups)
+        const totalItems = groups.reduce((acc, g) => acc + g.items.length, 0)
+        return {
+          collection: args.collection,
+          groupBy,
+          routeBase,
+          groupOrder: args.groupOrder,
+          clash,
+          totalItems,
+          groups,
+        }
+      },
+    },
+
+    // 6. cms_build_llms_txt
+    {
+      name: 'cms_build_llms_txt',
+      description:
+        'Generate deterministic /llms.txt (and optional /llms-full.txt) answer-engine indexes from published collections.',
+      annotations: READ_ONLY,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['site'],
+        properties: {
+          site: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['name', 'description', 'url'],
+            properties: {
+              name: { type: 'string' },
+              description: { type: 'string' },
+              url: { type: 'string' },
+            },
+          },
+          collections: { type: 'array', items: { type: 'string' } },
+          twinPrefix: { type: 'string', description: 'Optional markdown-twin prefix (e.g. "/md").' },
+          includeFull: { type: 'boolean', description: 'Also return llmsFullTxt with raw MDX bodies (default false).' },
+          includeDrafts: { type: 'boolean', description: 'Include drafts and scheduled docs (default false).' },
+        },
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(
+          raw,
+          new Set(['site', 'collections', 'twinPrefix', 'includeFull', 'includeDrafts']),
+          issues
+        )
+        let site = { name: '', description: '', url: '' }
+        if (!isPlainObject(raw.site)) {
+          issues.push('site: expected { name, description, url } object')
+        } else {
+          const sub: string[] = []
+          rejectUnknownKeys(raw.site, new Set(['name', 'description', 'url']), sub)
+          const name = reqString(raw.site, 'name', sub)
+          const description = reqString(raw.site, 'description', sub)
+          const url = reqString(raw.site, 'url', sub)
+          for (const s of sub) issues.push(`site.${s}`)
+          site = { name, description, url: url.replace(/\/+$/, '') }
+        }
+        const collections = optStringArray(raw, 'collections', issues)
+        const twinPrefix = optString(raw, 'twinPrefix', issues)
+        const includeFull = optBoolean(raw, 'includeFull', issues) ?? false
+        const includeDrafts = optBoolean(raw, 'includeDrafts', issues) ?? false
+        return issues.length
+          ? { ok: false, issues }
+          : { ok: true, data: { site, collections, twinPrefix, includeFull, includeDrafts } }
+      },
+      async execute(
+        args: {
+          site: { name: string; description: string; url: string }
+          collections?: string[]
+          twinPrefix?: string
+          includeFull: boolean
+          includeDrafts: boolean
+        },
+        ctx
+      ) {
+        const selected = args.collections?.length
+          ? args.collections.map((c) => resolveContentType(ctx.contentTypes, c))
+          : ctx.contentTypes.some((t) => t.surfaces.llms)
+            ? ctx.contentTypes.filter((t) => t.surfaces.llms)
+            : [...ctx.contentTypes]
+
+        const reader = await makeReader(ctx)
+        const now = nowOf(ctx)
+        const llmsDocs: LlmsDoc[] = []
+        const headings: Record<string, string> = {}
+        const baseByName = new Map<string, unknown>()
+        const order = selected.map((t) => t.name)
+
+        for (const t of selected) {
+          headings[t.name] = t.label
+          baseByName.set(t.name, t.base)
+          const docs = await reader.listDocuments(t.name)
+          for (const d of docs) {
+            if (!args.includeDrafts) {
+              if (d.draft) continue
+              if (d.date && !isSameOrBeforeToday(d.date, now)) continue
+            }
+            llmsDocs.push({
+              collection: t.name,
+              title: d.title,
+              description: d.description,
+              category: d.category,
+              permalink: d.permalink,
+              date: d.date,
+              dateModified: d.updatedAt,
+              body: d.body,
+            })
+          }
+        }
+
+        const cleanTwin = args.twinPrefix ? args.twinPrefix.replace(/\/+$/, '') : undefined
+        const llmsTxt = buildLlmsIndex(llmsDocs, args.site, {
+          order,
+          headings,
+          ...(cleanTwin ? { twinHref: (p) => `${cleanTwin}${p}` } : {}),
+          sortPolicy: (surface) => (baseByName.get(surface) === 'article' ? 'newest-first' : 'authored'),
+        })
+
+        return {
+          site: args.site,
+          collections: order,
+          documentCount: llmsDocs.length,
+          llmsTxt,
+          ...(args.includeFull ? { llmsFullTxt: buildLlmsFull(llmsDocs, args.site) } : {}),
+        }
+      },
+    },
+
+    // 7. cms_lint_draft
+    {
+      name: 'cms_lint_draft',
+      description:
+        'Run deterministic quality & publish-gate checks on candidate MDX content: MDX syntax, broken internal links, scheduled-link warnings, schema bounds, FAQ rules, hero alt text, anti-slop copy checks, and lexical dedup.',
+      annotations: READ_ONLY,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['title', 'description', 'body'],
+        properties: {
+          collection: { type: 'string', description: 'Content type name (default "posts").' },
+          title: { type: 'string' },
+          description: { type: 'string' },
+          body: { type: 'string' },
+          date: { type: 'string' },
+          tags: { type: 'array', items: { type: 'string' } },
+          heroImage: { type: 'string' },
+          heroImageAlt: { type: 'string' },
+          faq: FAQ_JSON_SCHEMA,
+          checkCorpus: { type: 'boolean', description: 'Check links and lexical dedup against corpus (default true).' },
+          dedupeThreshold: { type: 'number', minimum: 0, maximum: 1, description: 'Cosine threshold for duplicate warning (default 0.55).' },
+        },
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(
+          raw,
+          new Set([
+            'collection',
+            'title',
+            'description',
+            'body',
+            'date',
+            'tags',
+            'heroImage',
+            'heroImageAlt',
+            'faq',
+            'checkCorpus',
+            'dedupeThreshold',
+          ]),
+          issues
+        )
+        const collection = optString(raw, 'collection', issues) ?? 'posts'
+        const title = reqString(raw, 'title', issues, { allowEmpty: true })
+        const description = reqString(raw, 'description', issues, { allowEmpty: true })
+        const body = reqString(raw, 'body', issues, { allowEmpty: true })
+        const date = optString(raw, 'date', issues)
+        const tags = optStringArray(raw, 'tags', issues)
+        const heroImage = optString(raw, 'heroImage', issues)
+        const heroImageAlt = optString(raw, 'heroImageAlt', issues, { allowEmpty: true })
+        const faq = optFaqArray(raw, 'faq', issues)
+        const checkCorpus = optBoolean(raw, 'checkCorpus', issues) ?? true
+        const dedupeThreshold = optNumber(raw, 'dedupeThreshold', issues, { min: 0, max: 1 }) ?? 0.55
+        return issues.length
+          ? { ok: false, issues }
+          : {
+              ok: true,
+              data: {
+                collection,
+                title,
+                description,
+                body,
+                date,
+                tags,
+                heroImage,
+                heroImageAlt,
+                faq,
+                checkCorpus,
+                dedupeThreshold,
+              },
+            }
+      },
+      async execute(args, ctx) {
+        return runDraftLint(ctx, args)
+      },
+    },
+
+    // 8. cms_parse_mdx_blocks
+    {
+      name: 'cms_parse_mdx_blocks',
+      description:
+        'Validate and parse MDX source into lossless VBlock[] using @archwayai/mdx-blocks (preserving custom JSX, GFM tables, and expressions byte-exact as rawMdx).',
+      annotations: READ_ONLY,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['mdx'],
+        properties: {
+          mdx: { type: 'string', description: 'MDX body text (without frontmatter).' },
+        },
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(raw, new Set(['mdx']), issues)
+        const mdx = reqString(raw, 'mdx', issues, { allowEmpty: true })
+        return issues.length ? { ok: false, issues } : { ok: true, data: { mdx } }
+      },
+      async execute(args: { mdx: string }) {
+        const valid = validateMdx(args.mdx)
+        if (!valid.ok) {
+          return { ok: false, errors: valid.errors ?? ['Invalid MDX syntax'] }
+        }
+        const blocks = parseMdxToBlocks(args.mdx)
+        const rawMdxCount = blocks.filter((b) => b.kind === 'rawMdx').length
+        return {
+          ok: true,
+          blockCount: blocks.length,
+          rawMdxCount,
+          blocks,
+        }
+      },
+    },
+
+    // 9. cms_serialize_mdx_blocks
+    {
+      name: 'cms_serialize_mdx_blocks',
+      description:
+        'Validate and serialize structured VBlock[] back to canonical MDX source via @archwayai/mdx-blocks.',
+      annotations: READ_ONLY,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['blocks'],
+        properties: {
+          blocks: {
+            type: 'array',
+            description: 'Ordered list of VBlock objects.',
+            items: { type: 'object' },
+          },
+        },
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(raw, new Set(['blocks']), issues)
+        const blocks = validateVBlocks(raw.blocks, issues)
+        return issues.length ? { ok: false, issues } : { ok: true, data: { blocks } }
+      },
+      async execute(args: { blocks: VBlock[] }) {
+        const mdx = blocksToMdx(args.blocks)
+        return {
+          ok: true,
+          blockCount: args.blocks.length,
+          mdx,
+        }
+      },
+    },
+
+    // 10. cms_create_draft (Draft-only, two-key Decision Card gated)
+    {
+      name: 'cms_create_draft',
+      description:
+        'Propose or create a NEW draft document (draft: true is ALWAYS forced; agents never publish). Returns a Decision Card with lint & dedup preview unless BOTH confirm=true and CMS_MCP_ALLOW_WRITES=1 are set.',
+      annotations: DRAFT_WRITE,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['contentKey', 'title', 'description', 'body'],
+        properties: {
+          collection: { type: 'string', description: 'Registered content type (default "posts").' },
+          contentKey: { type: 'string', description: 'Stable idempotency key for this draft.' },
+          title: { type: 'string' },
+          description: { type: 'string' },
+          body: { type: 'string', description: 'MDX document body.' },
+          slug: { type: 'string', description: 'Optional URL slug (derived from title if omitted).' },
+          author: { type: 'string', description: 'Required for article-based content types (e.g. posts).' },
+          date: { type: 'string', description: 'ISO date (YYYY-MM-DD); defaults to today for article types.' },
+          category: { type: 'string', enum: [...POST_CATEGORIES] },
+          tags: { type: 'array', items: { type: 'string' } },
+          featured: { type: 'boolean' },
+          hero: HERO_JSON_SCHEMA,
+          faq: FAQ_JSON_SCHEMA,
+          navLabel: { type: 'string' },
+          showInNavigation: { type: 'boolean' },
+          order: { type: 'number' },
+          tool: { type: 'string', description: 'Workflow provenance tool name (default "archway-cms-mcp").' },
+          workflowId: { type: 'string', description: 'Workflow identifier (default "mcp-draft").' },
+          runId: { type: 'string', description: 'Run identifier (auto-generated if omitted).' },
+          agent: { type: 'string', description: 'Optional agent identifier.' },
+          confirm: { type: 'boolean', description: 'Set true ONLY after human approval of the Decision Card (also requires CMS_MCP_ALLOW_WRITES=1).' },
+        },
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(
+          raw,
+          new Set([
+            'collection',
+            'contentKey',
+            'title',
+            'description',
+            'body',
+            'slug',
+            'author',
+            'date',
+            'category',
+            'tags',
+            'featured',
+            'hero',
+            'faq',
+            'navLabel',
+            'showInNavigation',
+            'order',
+            'tool',
+            'workflowId',
+            'runId',
+            'agent',
+            'confirm',
+          ]),
+          issues,
+          { draft: FORBIDDEN_DRAFT_MSG }
+        )
+        const collection = optString(raw, 'collection', issues) ?? 'posts'
+        const contentKey = reqString(raw, 'contentKey', issues)
+        const title = reqString(raw, 'title', issues)
+        const description = reqString(raw, 'description', issues)
+        const body = reqString(raw, 'body', issues)
+        const slug = optString(raw, 'slug', issues)
+        const author = optString(raw, 'author', issues)
+        const date = optString(raw, 'date', issues)
+        if (date !== undefined && !isParseableDate(date)) {
+          issues.push(`date: invalid ISO date string ${JSON.stringify(date)}`)
+        }
+        const category = optCategory(raw, 'category', issues)
+        const tags = optStringArray(raw, 'tags', issues)
+        const featured = optBoolean(raw, 'featured', issues)
+        const hero = optHeroInput(raw, 'hero', issues)
+        const faq = optFaqArray(raw, 'faq', issues)
+        const navLabel = optString(raw, 'navLabel', issues)
+        const showInNavigation = optBoolean(raw, 'showInNavigation', issues)
+        const order = optNumber(raw, 'order', issues)
+        const tool = optString(raw, 'tool', issues)
+        const workflowId = optString(raw, 'workflowId', issues)
+        const runId = optString(raw, 'runId', issues)
+        const agent = optString(raw, 'agent', issues)
+        const confirm = optBoolean(raw, 'confirm', issues)
+        return issues.length
+          ? { ok: false, issues }
+          : {
+              ok: true,
+              data: {
+                collection,
+                contentKey,
+                title,
+                description,
+                body,
+                slug,
+                author,
+                date,
+                category,
+                tags,
+                featured,
+                hero,
+                faq,
+                navLabel,
+                showInNavigation,
+                order,
+                tool,
+                workflowId,
+                runId,
+                agent,
+                confirm,
+              },
+            }
+      },
+      async execute(args, ctx) {
+        const descriptor = resolveContentType(ctx.contentTypes, args.collection)
+        if (descriptor.studio?.createBlocked) {
+          return {
+            status: 'validation_error',
+            message: `Cannot create "${args.collection}": ${descriptor.studio.createBlocked}`,
+          }
+        }
+        const isArticle = descriptor.base === 'article'
+        if (isArticle && !args.author) {
+          return {
+            status: 'validation_error',
+            message: `author is required for article-based collection "${args.collection}".`,
+          }
+        }
+        const slugErr = slugInputProblem(args.slug)
+        if (slugErr) {
+          return { status: 'validation_error', message: slugErr }
+        }
+        const mdx = validateMdx(args.body)
+        if (!mdx.ok) {
+          return { status: 'invalid_mdx', errors: mdx.errors ?? ['Invalid MDX syntax'] }
+        }
+
+        const effectiveDate = isArticle ? (args.date ?? todayIsoDay(nowOf(ctx))) : args.date
+        const targetSlug = args.slug ? args.slug.trim() : generateSlug(args.title)
+        const permalink = descriptor.routeBase ? `${descriptor.routeBase}/${targetSlug}` : `/${targetSlug}`
+
+        const lint = await runDraftLint(ctx, {
+          collection: args.collection,
+          title: args.title,
+          description: args.description,
+          body: args.body,
+          date: effectiveDate,
+          permalink,
+          tags: args.tags,
+          heroImage: args.hero?.src ?? args.hero?.key,
+          heroImageAlt: args.hero?.alt,
+          faq: args.faq,
+          checkCorpus: true,
+          dedupeThreshold: 0.55,
+        })
+
+        const payload: ContentCreateDocumentInput = {
+          contentKey: args.contentKey,
+          tool: args.tool ?? 'archway-cms-mcp',
+          workflowId: args.workflowId ?? 'mcp-draft',
+          runId: args.runId ?? `run_${nowOf(ctx).getTime()}`,
+          ...(args.agent ? { agent: args.agent } : {}),
+          title: args.title,
+          slug: targetSlug,
+          description: args.description,
+          body: args.body,
+          ...(args.author ? { author: args.author } : {}),
+          ...(args.category ? { category: args.category } : {}),
+          ...(args.tags ? { tags: args.tags } : {}),
+          ...(effectiveDate ? { date: effectiveDate } : {}),
+          ...(args.featured !== undefined ? { featured: args.featured } : {}),
+          ...(args.hero ? { hero: args.hero } : {}),
+          ...(args.faq ? { faq: args.faq } : {}),
+          ...(args.navLabel ? { navLabel: args.navLabel } : {}),
+          ...(args.showInNavigation !== undefined ? { showInNavigation: args.showInNavigation } : {}),
+          ...(args.order !== undefined ? { order: args.order } : {}),
+        }
+
+        const card = buildDecisionCard({
+          action: 'cms_create_draft',
+          title: `Create draft: ${args.title}`,
+          summary: `Create a new DRAFT (${args.collection}/${targetSlug}) with draft: true forced. Publishing remains human-gated.`,
+          risk: 'medium',
+          provider: ctx.provider,
+          content_root: ctx.contentRoot,
+          impact: {
+            collection: args.collection,
+            slug: targetSlug,
+            permalink,
+            contentKey: args.contentKey,
+            draft: true,
+            publish: false,
+          },
+          preview: {
+            mdx_valid: true,
+            body_chars: args.body.length,
+            lint_ok: lint.ok,
+            lint_summary: lint.summary,
+            findings: lint.findings,
+            dedupe: lint.dedupe,
+          },
+          payload: { collection: args.collection, ...payload },
+        })
+
+        const gated = gateWrite(args.confirm, ctx.allowWrites, card)
+        if (gated) return gated
+
+        const service = await makeService(ctx)
+        const result = await service.createDraft(args.collection, payload)
+        return {
+          status: 'written',
+          action: result.action,
+          collection: args.collection,
+          slug: result.slug,
+          permalink: result.permalink,
+          contentKey: result.contentKey ?? args.contentKey,
+          draft: true,
+          lint: {
+            ok: lint.ok,
+            summary: lint.summary,
+            findings: lint.findings,
+          },
+        }
+      },
+    },
+
+    // 11. cms_update_draft (Draft-only, refuses published docs, two-key Decision Card gated)
+    {
+      name: 'cms_update_draft',
+      description:
+        'Propose or update an EXISTING draft document by contentKey (draft: true is ALWAYS forced; already-published documents are refused). Returns a Decision Card unless BOTH confirm=true and CMS_MCP_ALLOW_WRITES=1 are set.',
+      annotations: DRAFT_WRITE,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['contentKey'],
+        properties: {
+          collection: { type: 'string', description: 'Registered content type (default "posts").' },
+          contentKey: { type: 'string', description: 'Existing draft contentKey.' },
+          title: { type: 'string' },
+          description: { type: 'string' },
+          body: { type: 'string' },
+          author: { type: 'string' },
+          date: { type: 'string' },
+          category: { type: 'string', enum: [...POST_CATEGORIES] },
+          tags: { type: 'array', items: { type: 'string' } },
+          featured: { type: 'boolean' },
+          hero: HERO_JSON_SCHEMA,
+          faq: FAQ_JSON_SCHEMA,
+          navLabel: { type: 'string' },
+          showInNavigation: { type: 'boolean' },
+          order: { type: 'number' },
+          tool: { type: 'string' },
+          workflowId: { type: 'string' },
+          runId: { type: 'string' },
+          agent: { type: 'string' },
+          confirm: { type: 'boolean', description: 'Set true ONLY after human approval of the Decision Card (also requires CMS_MCP_ALLOW_WRITES=1).' },
+        },
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(
+          raw,
+          new Set([
+            'collection',
+            'contentKey',
+            'title',
+            'description',
+            'body',
+            'author',
+            'date',
+            'category',
+            'tags',
+            'featured',
+            'hero',
+            'faq',
+            'navLabel',
+            'showInNavigation',
+            'order',
+            'tool',
+            'workflowId',
+            'runId',
+            'agent',
+            'confirm',
+          ]),
+          issues,
+          { draft: FORBIDDEN_DRAFT_MSG }
+        )
+        const collection = optString(raw, 'collection', issues) ?? 'posts'
+        const contentKey = reqString(raw, 'contentKey', issues)
+        const title = optString(raw, 'title', issues)
+        const description = optString(raw, 'description', issues)
+        const body = optString(raw, 'body', issues)
+        const author = optString(raw, 'author', issues)
+        const date = optString(raw, 'date', issues)
+        if (date !== undefined && !isParseableDate(date)) {
+          issues.push(`date: invalid ISO date string ${JSON.stringify(date)}`)
+        }
+        const category = optCategory(raw, 'category', issues)
+        const tags = optStringArray(raw, 'tags', issues)
+        const featured = optBoolean(raw, 'featured', issues)
+        const hero = optHeroInput(raw, 'hero', issues)
+        const faq = optFaqArray(raw, 'faq', issues)
+        const navLabel = optString(raw, 'navLabel', issues)
+        const showInNavigation = optBoolean(raw, 'showInNavigation', issues)
+        const order = optNumber(raw, 'order', issues)
+        const tool = optString(raw, 'tool', issues)
+        const workflowId = optString(raw, 'workflowId', issues)
+        const runId = optString(raw, 'runId', issues)
+        const agent = optString(raw, 'agent', issues)
+        const confirm = optBoolean(raw, 'confirm', issues)
+        return issues.length
+          ? { ok: false, issues }
+          : {
+              ok: true,
+              data: {
+                collection,
+                contentKey,
+                title,
+                description,
+                body,
+                author,
+                date,
+                category,
+                tags,
+                featured,
+                hero,
+                faq,
+                navLabel,
+                showInNavigation,
+                order,
+                tool,
+                workflowId,
+                runId,
+                agent,
+                confirm,
+              },
+            }
+      },
+      async execute(args, ctx) {
+        const descriptor = resolveContentType(ctx.contentTypes, args.collection)
+        const reader = await makeReader(ctx)
+        const existing = await reader.getDocumentByContentKey(args.collection, args.contentKey)
+        if (!existing) {
+          return {
+            status: 'not_found',
+            message: `No document in "${args.collection}" found for contentKey "${args.contentKey}".`,
+          }
+        }
+        if (!existing.draft) {
+          return {
+            status: 'published_conflict',
+            message: `Document "${args.collection}/${existing.slug}" (contentKey "${args.contentKey}") is already published; agents can only update drafts.`,
+          }
+        }
+
+        const isArticle = descriptor.base === 'article'
+        const mergedTitle = args.title ?? existing.title
+        const mergedDescription = args.description ?? existing.description
+        const mergedBody = args.body ?? existing.body
+        const mergedAuthor = args.author ?? existing.author
+        const mergedDate = args.date ?? existing.date ?? (isArticle ? todayIsoDay(nowOf(ctx)) : undefined)
+        const mergedCategory = args.category ?? existing.category
+        const mergedTags = args.tags ?? existing.tags
+        const mergedFeatured = args.featured ?? existing.featured
+        const mergedHero = args.hero ?? existing.hero
+        const mergedFaq = args.faq ?? existing.faq
+        const mergedNavLabel = args.navLabel ?? existing.navLabel
+        const mergedShowInNav = args.showInNavigation ?? existing.showInNavigation
+        const mergedOrder = args.order ?? existing.order
+
+        if (isArticle && !mergedAuthor) {
+          return {
+            status: 'validation_error',
+            message: `author is required for article-based collection "${args.collection}".`,
+          }
+        }
+
+        if (
+          mergedHero &&
+          (mergedHero.src?.trim() || mergedHero.key?.trim()) &&
+          (!mergedHero.alt || !mergedHero.alt.trim())
+        ) {
+          return {
+            status: 'validation_error',
+            message:
+              'hero.alt is required when hero.src or hero.key is set (supply hero with non-empty alt text to update this draft).',
+          }
+        }
+
+        const mdx = validateMdx(mergedBody)
+        if (!mdx.ok) {
+          return { status: 'invalid_mdx', errors: mdx.errors ?? ['Invalid MDX syntax'] }
+        }
+
+        const lint = await runDraftLint(ctx, {
+          collection: args.collection,
+          title: mergedTitle,
+          description: mergedDescription,
+          body: mergedBody,
+          date: mergedDate,
+          permalink: existing.permalink,
+          tags: mergedTags,
+          heroImage: mergedHero?.src ?? mergedHero?.key,
+          heroImageAlt: mergedHero?.alt,
+          faq: mergedFaq,
+          checkCorpus: true,
+          dedupeThreshold: 0.55,
+          excludeSlug: existing.slug,
+        })
+
+        const changedFields = (
+          [
+            'title',
+            'description',
+            'body',
+            'author',
+            'date',
+            'category',
+            'tags',
+            'featured',
+            'hero',
+            'faq',
+            'navLabel',
+            'showInNavigation',
+            'order',
+          ] as const
+        ).filter((k) => args[k] !== undefined)
+
+        const payload: ContentCreateDocumentInput = {
+          contentKey: args.contentKey,
+          tool: args.tool ?? existing.workflow?.tool ?? 'archway-cms-mcp',
+          workflowId: args.workflowId ?? existing.workflow?.workflowId ?? 'mcp-draft',
+          runId: args.runId ?? `run_${nowOf(ctx).getTime()}`,
+          ...(args.agent ?? existing.workflow?.agent ? { agent: args.agent ?? existing.workflow?.agent } : {}),
+          title: mergedTitle,
+          description: mergedDescription,
+          body: mergedBody,
+          ...(mergedAuthor ? { author: mergedAuthor } : {}),
+          ...(mergedCategory ? { category: mergedCategory } : {}),
+          ...(mergedTags ? { tags: mergedTags } : {}),
+          ...(mergedDate ? { date: mergedDate } : {}),
+          ...(mergedFeatured !== undefined ? { featured: mergedFeatured } : {}),
+          ...(mergedHero ? { hero: mergedHero } : {}),
+          ...(mergedFaq ? { faq: mergedFaq } : {}),
+          ...(mergedNavLabel ? { navLabel: mergedNavLabel } : {}),
+          ...(mergedShowInNav !== undefined ? { showInNavigation: mergedShowInNav } : {}),
+          ...(mergedOrder !== undefined ? { order: mergedOrder } : {}),
+        }
+
+        const card = buildDecisionCard({
+          action: 'cms_update_draft',
+          title: `Update draft: ${mergedTitle}`,
+          summary: `Update existing DRAFT (${args.collection}/${existing.slug}) with draft: true forced. Publishing remains human-gated.`,
+          risk: 'medium',
+          provider: ctx.provider,
+          content_root: ctx.contentRoot,
+          impact: {
+            collection: args.collection,
+            slug: existing.slug,
+            permalink: existing.permalink,
+            contentKey: args.contentKey,
+            changedFields,
+            draft: true,
+            publish: false,
+          },
+          preview: {
+            mdx_valid: true,
+            body_chars: mergedBody.length,
+            lint_ok: lint.ok,
+            lint_summary: lint.summary,
+            findings: lint.findings,
+            dedupe: lint.dedupe,
+          },
+          payload: { collection: args.collection, ...payload },
+        })
+
+        const gated = gateWrite(args.confirm, ctx.allowWrites, card)
+        if (gated) return gated
+
+        const service = await makeService(ctx)
+        const result = await service.updateDocument(args.collection, args.contentKey, payload)
+        return {
+          status: 'written',
+          action: result.action,
+          collection: args.collection,
+          slug: result.slug,
+          permalink: result.permalink,
+          contentKey: result.contentKey,
+          draft: true,
+          lint: {
+            ok: lint.ok,
+            summary: lint.summary,
+            findings: lint.findings,
+          },
+        }
+      },
+    },
+  ]
+
+  return new Map(list.map((t) => [t.name, t]))
+}

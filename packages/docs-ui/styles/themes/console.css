@@ -1,0 +1,146 @@
+/* Console is an ink-on-neutral operator console theme, light and dark, in Geist. Every text and accent pair is verified against WCAG AA floors. */
+[data-ds-theme='console'] {
+  --ds-background: #fafafa; /* canvas */
+  --ds-color-scheme: light;
+  --ds-surface: #ffffff;
+  --ds-surface-strong: #ebebeb; /* the selected fill */
+  --ds-hover: rgba(0, 0, 0, 0.04); /* #f0f0f0 on canvas, #f5f5f5 on white */
+  --ds-line: #eaeaea;
+  --ds-line-soft: rgba(0, 0, 0, 0.05);
+  --ds-line-strong: #858585; /* field border: 3.10 on #ebebeb, 3.24 on hover */
+  --ds-foreground: #171717; /* worst 15.04 */
+  --ds-muted: #5e5e5e; /* worst 5.44 */
+  --ds-dim: #686868; /* worst 4.67 */
+  --ds-accent: #171717; /* worst 15.04; focus and active marks are ink */
+  --ds-accent-quiet: color-mix(in oklab, #171717 8%, transparent);
+  --ds-cta-fill: #171717;
+  --ds-cta-label: #ffffff;
+  --ds-brand: #171717; /* primary action, not the product colour */
+  --ds-on-brand: #ffffff;
+  --ds-brand-hover: #404040;
+  --ds-brand-quiet: color-mix(in oklab, var(--ds-brand) 8%, transparent);
+  --ds-link: var(--ds-foreground);
+  --ds-success: #0d6e4a; /* worst 5.26 */
+  --ds-fill: #ffffff;
+  --ds-overlay: #ffffff;
+  --ds-delta-up: #006300;
+  --ds-delta-down: #b3261e;
+  --ds-radius-sm: 0.375rem; /*  6, controls */
+  --ds-radius-md: 0.75rem; /* 12, cards */
+  --ds-radius-lg: 1rem; /* 16, sheets and dialogs */
+  /* Console only: the shadcn --radius the bridge rule below hands to shadcn components (.5rem,
+     so rounded-md is 6px and rounded-xl 12px). The nested-theme reset in ds-tokens.css blanks it in
+     any other theme root inside console. */
+  --ds-bridge-radius: 0.5rem;
+  --ds-font-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --ds-font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Dark: canvas and surface are both #000, so every container keeps its hairline, a sunken region
+   uses --ds-fill, and fields draw their edge with --ds-line-strong. --ds-success restates the
+   shared dark value from ds-tokens.css, because the light block above sets its own. */
+[data-ds-mode='dark'] [data-ds-theme='console']:not([data-ds-mode='light']),
+[data-ds-theme='console'][data-ds-mode='dark'] {
+  --ds-background: #000000;
+  --ds-color-scheme: dark;
+  --ds-surface: #000000;
+  --ds-surface-strong: #1f1f1f; /* the selected fill */
+  /* #0f0f0f on canvas, #191919 on fill, #2a2a2a on overlay */
+  --ds-hover: rgba(255, 255, 255, 0.06);
+  --ds-line: #2e2e2e;
+  --ds-line-soft: rgba(255, 255, 255, 0.06);
+  --ds-line-strong: #8f8f8f; /* field border: 6.49 on canvas, 5.10 on #1f1f1f */
+  --ds-foreground: #ededed; /* worst 14.08 */
+  --ds-muted: #a1a1a1; /* worst 6.38 */
+  --ds-dim: #8f8f8f; /* worst 5.10 */
+  --ds-accent: #ededed; /* worst 14.08 */
+  --ds-accent-quiet: color-mix(in oklab, #ededed 12%, transparent);
+  --ds-cta-fill: #ededed;
+  --ds-cta-label: #000000;
+  --ds-brand: #ededed;
+  --ds-on-brand: #000000;
+  --ds-brand-hover: #ffffff;
+  --ds-brand-quiet: color-mix(in oklab, var(--ds-brand) 12%, transparent);
+  --ds-success: #4d9d7f; /* worst 5.06 */
+  --ds-fill: #0a0a0a;
+  --ds-overlay: #1c1c1c;
+  --ds-delta-up: #3fbf5a;
+  --ds-delta-down: #f58f89;
+
+  color-scheme: dark;
+}
+
+/* Every rule below that reaches past the console root itself sits in an @scope that ends at a
+   nested theme root, so a different theme nested inside console (a theme switcher, an ops preview
+   frame) keeps its own bridge, select, rows and menus. The light restate stops at EVERY nested
+   theme root, console included, so a dark root of any theme inside a light console keeps its own
+   dark status tones. Each selector starts with :scope, which
+   weighs what the [data-ds-theme='console'] prefix weighed, so specificity is unchanged.
+
+   A light console scope root under a dark ancestor. The shared dark semantic set in ds-tokens.css
+   matches `[data-ds-mode='dark'] .ds-surface` through any ancestor, so without this a nested light
+   console would paint the dark status tones on its light grounds. These are console's light
+   values (success is console's own; the other three are the :root light values). */
+@scope ([data-ds-mode='dark'] [data-ds-root][data-ds-mode='light'][data-ds-theme='console']) to ([data-ds-theme]) {
+  :scope[data-ds-root][data-ds-mode='light'][data-ds-theme='console'],
+  :scope[data-ds-root][data-ds-mode='light'][data-ds-theme='console'] .ds-surface {
+    --ds-success: #0d6e4a;
+    --ds-warning: #8a5a00;
+    --ds-danger: #b3261e;
+    --ds-info: #1f5eb8;
+  }
+}
+
+/* The shadcn bridge under console: secondary buttons paint --ds-fill, and --radius is
+   --ds-bridge-radius (.5rem), so rounded-md controls are 6px and rounded-xl cards 12px
+   (app/globals.css derives md as radius - 2 and xl as radius + 4). The descendant arms matter
+   because the base bridge re-declares both names on every inner .ds-surface (a sheet, a report
+   scope); a different theme root nested inside console is reached too, but there the
+   :where([data-ds-theme='console'] [data-ds-theme]:not([data-ds-theme='console'])) reset blanks --ds-fill and --ds-bridge-radius, so the fallbacks give
+   exactly what the base bridge gives it. Field borders already read --field-border (base bridge:
+   --ds-line-strong); --input stays the base --ds-line (it also paints the dark:bg-input/30 fill,
+   the switch track and the outline button border). */
+[data-ds-theme='console'].ds-surface,
+[data-ds-theme='console'][data-ds-root],
+[data-ds-theme='console'] .ds-surface,
+[data-ds-theme='console'] [data-ds-root] {
+  --secondary: var(--ds-fill, var(--ds-surface-strong));
+  --radius: var(--ds-bridge-radius, var(--ds-radius-md));
+}
+
+@scope ([data-ds-theme='console']) to ([data-ds-theme]:not([data-ds-theme='console'])) {
+  /* DsSelect's closed control is a field, so it paints --ds-fill under console. Hover still wins
+     (`.ds-select:hover:not(:disabled)` is more specific). */
+  :scope .ds-select {
+    background-color: var(--ds-fill);
+  }
+
+  /* Selected rows: the selected fill is the end state, so hover never replaces or stacks on it,
+     and a 2px ink bar at the inline start is the second cue (an inset shadow, so nothing shifts).
+     The row's checkbox carries the state for assistive technology. */
+  :scope .ds-dt__row[data-selected='true'] > *,
+  :scope .ds-dt__row[data-selected='true']:hover > * {
+    background: var(--ds-surface-strong);
+  }
+  :scope .ds-dt__row[data-selected='true'] > :first-child {
+    box-shadow: inset 2px 0 0 var(--ds-foreground);
+  }
+  :scope .ds-dt__row[data-selected='true'] > :first-child:dir(rtl) {
+    box-shadow: inset -2px 0 0 var(--ds-foreground);
+  }
+
+  /* Floating layers: inside --ds-overlay the selected #1f1f1f sits three steps from the #1c1c1c
+     ground, so the active or selected item uses the hover composite (#f5f5f5 light, #2a2a2a dark)
+     plus its check or mark. Status text never sits on a hovered overlay row: dark success,
+     warning and danger are 4.40 to 4.43 on #2a2a2a, so a highlighted destructive item takes the
+     foreground. */
+  :scope .ds-chip__option:hover,
+  :scope .ds-chip__option[aria-current='true'],
+  :scope .ds-dt__menu-item[data-state='checked'] {
+    background: var(--ds-hover);
+  }
+  :scope .ds-dt__menu-item--danger[data-highlighted] {
+    color: var(--ds-foreground);
+  }
+}

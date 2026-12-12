@@ -1,0 +1,36 @@
+{
+  "name": "archway-content-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Open-source Apache-2.0 headless content core (@archwayai/cms-core), scoped docs/help/blog/changelog UI system (@archwayai/docs-ui), lossless MDX block bridge (@archwayai/mdx-blocks), and agent-first MCP server & CLI (@archwayai/cms-mcp).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@11.6.0",
+  "engines": {
+    "node": ">=22.6.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "build": "pnpm --filter @archwayai/cms-core build && pnpm --filter @archwayai/docs-ui build && pnpm --filter @archwayai/mdx-blocks build && pnpm --filter @archwayai/cms-mcp build",
+    "typecheck": "pnpm --filter @archwayai/cms-core type-check && pnpm --filter @archwayai/docs-ui type-check && pnpm --filter @archwayai/mdx-blocks type-check && pnpm --filter @archwayai/cms-mcp type-check",
+    "lint": "eslint packages scripts tests --max-warnings=0",
+    "test": "node --test --experimental-strip-types tests/*.test.ts",
+    "pack:check": "node scripts/pack-check.mjs",
+    "verify": "pnpm build && pnpm typecheck && pnpm lint && pnpm test && pnpm pack:check"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.2",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.7",
+    "@types/react-dom": "^19.1.9",
+    "eslint": "^9.39.2",
+    "globals": "^16.0.0",
+    "lucide-react": "^0.577.0",
+    "next": "^16.1.0",
+    "prettier": "^3.5.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.53.0"
+  }
+}
