@@ -26,6 +26,10 @@ pnpm add @archwayai/cms-core @archwayai/docs-ui @archwayai/mdx-blocks @archwayai
 
 All packages are published publicly on `registry.npmjs.org` — no registry authentication required.
 
+## 60-Second Runnable Starter
+
+See [`examples/quickstart/`](./examples/quickstart) for a complete, CI-verified MDX starter (`content/blog`, `content/docs`, `content/pages`, custom `content-types.json`, runnable `demo.mjs`, and copy-pasteable `mcp.json`).
+
 ## Agent-First MCP & CLI Quickstart
 
 Inspect, search, lint, and generate `/llms.txt` on any MDX content directory with zero setup (read-only by default; writes are draft-only and require explicit two-key confirmation via `confirm: true` + `CMS_MCP_ALLOW_WRITES=1`):

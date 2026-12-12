@@ -1,0 +1,52 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Archway-AI/cms-mcp",
+  "title": "Archway Content CMS MCP",
+  "description": "Git-native MDX CMS inspection, search, docs nav, /llms.txt, lint, and draft-only write gates.",
+  "version": "1.0.0",
+  "websiteUrl": "https://github.com/Archway-AI/archway-content",
+  "repository": {
+    "url": "https://github.com/Archway-AI/archway-content",
+    "source": "github",
+    "id": "1494270854",
+    "subfolder": "packages/cms-mcp"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@archwayai/cms-mcp",
+      "version": "1.0.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "CMS_CONTENT_ROOT",
+          "description": "Local path to the MDX content directory (default: ./content).",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "CMS_CONTENT_TYPES_FILE",
+          "description": "Optional JSON file defining custom ContentTypeDescriptor[] entries.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "CMS_MCP_ALLOW_WRITES",
+          "description": "Set to 1 to allow draft-only writes when confirm: true is also passed.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "CONTENT_WRITER_PROVIDER",
+          "description": "Content persistence backend: local (default) or github.",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

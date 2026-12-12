@@ -45,6 +45,10 @@ npx archway-cms mcp --content-root ./content
 - `CMS_MCP_ALLOW_WRITES`: Set to `1` to allow draft-only writes when `confirm: true` is also supplied.
 - `CONTENT_WRITER_PROVIDER`: `local` (default) or `github` (uses `GITHUB_CONTENT_REPO`, `GITHUB_CONTENT_BRANCH`, and `GITHUB_CONTENT_TOKEN` or `GITHUB_APP_*`).
 
+## MCP Registry
+
+Registry metadata lives in [`server.json`](./server.json) (`name: "io.github.Archway-AI/cms-mcp"`, matching `package.json` `mcpName` for official MCP Registry verification at `registry.modelcontextprotocol.io`).
+
 ## License
 
 Apache-2.0. See [LICENSE](./LICENSE) and [NOTICE](./NOTICE).
