@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "archway-cms": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "-p",
+        "@archwayai/cms-mcp",
+        "archway-cms",
+        "mcp",
+        "--content-root",
+        "./content",
+        "--types-file",
+        "./content-types.json"
+      ]
+    }
+  }
+}

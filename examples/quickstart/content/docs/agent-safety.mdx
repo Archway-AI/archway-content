@@ -1,0 +1,13 @@
+---
+title: Agent Safety and Decision Cards
+description: How @archwayai/cms-mcp enforces read-only defaults and draft-only two-key human approval gates.
+section: Guides
+order: 2
+draft: false
+---
+
+`@archwayai/cms-mcp` starts **read-only by default**:
+
+1. All 9 read tools (`cms_list_types`, `cms_list_documents`, `cms_search`, `cms_lint_draft`, etc.) execute with zero side effects.
+2. Calling `cms_create_draft` or `cms_update_draft` without `confirm: true` returns a structured **Decision Card** proposal with lint findings and writes nothing.
+3. Mutations execute only when both `confirm: true` and `CMS_MCP_ALLOW_WRITES=1` are set, and `draft: true` is always forced so agents never publish directly.

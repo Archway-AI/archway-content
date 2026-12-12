@@ -1,0 +1,16 @@
+{
+  "name": "archway-content-quickstart",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "demo": "node demo.mjs",
+    "cms:types": "archway-cms types --content-root ./content --types-file ./content-types.json --pretty",
+    "cms:nav": "archway-cms nav docs --content-root ./content --types-file ./content-types.json --group-by section --route-base /docs --pretty",
+    "cms:mcp": "archway-cms mcp --content-root ./content --types-file ./content-types.json"
+  },
+  "dependencies": {
+    "@archwayai/cms-core": "^1.1.0",
+    "@archwayai/cms-mcp": "^1.0.0",
+    "@archwayai/mdx-blocks": "^1.0.0"
+  }
+}

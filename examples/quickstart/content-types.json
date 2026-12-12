@@ -1,0 +1,41 @@
+[
+  {
+    "name": "posts",
+    "label": "Post",
+    "dir": "blog",
+    "routeBase": "/blog",
+    "base": "article",
+    "surfaces": {
+      "sitemap": true,
+      "llms": true,
+      "rss": true,
+      "nav": false
+    }
+  },
+  {
+    "name": "pages",
+    "label": "Page",
+    "dir": "pages",
+    "routeBase": "",
+    "base": "page",
+    "surfaces": {
+      "sitemap": true,
+      "llms": false,
+      "rss": false,
+      "nav": true
+    }
+  },
+  {
+    "name": "docs",
+    "label": "Doc",
+    "dir": "docs",
+    "routeBase": "/docs",
+    "base": "page",
+    "surfaces": {
+      "sitemap": true,
+      "llms": true,
+      "rss": false,
+      "nav": true
+    }
+  }
+]
