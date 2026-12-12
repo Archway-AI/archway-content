@@ -1,5 +1,12 @@
 # Archway Content
 
+[![CI](https://github.com/Archway-AI/archway-content/actions/workflows/ci.yml/badge.svg)](https://github.com/Archway-AI/archway-content/actions/workflows/ci.yml)
+[![@archwayai/cms-core](https://img.shields.io/npm/v/@archwayai/cms-core.svg?label=cms-core)](https://www.npmjs.com/package/@archwayai/cms-core)
+[![@archwayai/docs-ui](https://img.shields.io/npm/v/@archwayai/docs-ui.svg?label=docs-ui)](https://www.npmjs.com/package/@archwayai/docs-ui)
+[![@archwayai/mdx-blocks](https://img.shields.io/npm/v/@archwayai/mdx-blocks.svg?label=mdx-blocks)](https://www.npmjs.com/package/@archwayai/mdx-blocks)
+[![@archwayai/cms-mcp](https://img.shields.io/npm/v/@archwayai/cms-mcp.svg?label=cms-mcp)](https://www.npmjs.com/package/@archwayai/cms-mcp)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
+
 Open-source, **Apache-2.0** building blocks for Git-native MDX blogs, documentation portals, help centers, changelogs, lossless block editors, and agent-first content pipelines.
 
 ## Packages
@@ -18,6 +25,37 @@ pnpm add @archwayai/cms-core @archwayai/docs-ui @archwayai/mdx-blocks @archwayai
 ```
 
 All packages are published publicly on `registry.npmjs.org` — no registry authentication required.
+
+## Agent-First MCP & CLI Quickstart
+
+Inspect, search, lint, and generate `/llms.txt` on any MDX content directory with zero setup (read-only by default; writes are draft-only and require explicit two-key confirmation via `confirm: true` + `CMS_MCP_ALLOW_WRITES=1`):
+
+```bash
+npx -y -p @archwayai/cms-mcp archway-cms types --content-root ./content
+```
+
+Add to any MCP client configuration:
+
+```json
+{
+  "mcpServers": {
+    "archway-cms": {
+      "command": "npx",
+      "args": ["-y", "-p", "@archwayai/cms-mcp", "archway-cms", "mcp", "--content-root", "./content"]
+    }
+  }
+}
+```
+
+## Lossless MDX Block Bridge
+
+```ts
+import { parseMdxToBlocks, blocksToMdx, validateMdx } from '@archwayai/mdx-blocks'
+
+const blocks = parseMdxToBlocks('# Hello\n\n<CustomChart data={[1, 2, 3]} />\n')
+const roundTripped = blocksToMdx(blocks) // preserves unknown JSX byte-exact
+const check = validateMdx(roundTripped)
+```
 
 ## Quick Verification (Local Development)
 
