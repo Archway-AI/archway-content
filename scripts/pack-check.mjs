@@ -256,8 +256,11 @@ console.log('✔ unpacked npm tarballs runtime smoke passed')
   // Execute the unpacked CLI and MCP stdio binaries directly
   const cliBin = join(consumer, 'node_modules/@archwayai/cms-mcp/dist/cli-main.js')
   const mcpBin = join(consumer, 'node_modules/@archwayai/cms-mcp/dist/mcp-main.js')
+  const cmsMcpPkg = JSON.parse(
+    readFileSync(join(consumer, 'node_modules/@archwayai/cms-mcp/package.json'), 'utf8')
+  )
   const cliVer = execFileSync(cliBin, ['--version'], { cwd: consumer, encoding: 'utf8' }).trim()
-  assert.equal(cliVer, '1.0.0')
+  assert.equal(cliVer, cmsMcpPkg.version)
   const mcpOut = execFileSync(mcpBin, [], {
     cwd: consumer,
     input: `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' })}\n`,
