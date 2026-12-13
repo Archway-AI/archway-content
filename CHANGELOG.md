@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 / cms-mcp 1.0.1 (2026-12-13)
+
+- **`@archwayai/cms-mcp@1.0.1`**: Bumped release metadata for Official MCP Registry publication (`packages/cms-mcp/server.json` conforming to the `2025-12-11` schema, `mcpName: "io.github.Archway-AI/cms-mcp"`, and `cms-mcp` default bin alias alongside `archway-cms-mcp` and `archway-cms`).
+
 ## 1.1.0 (2026-12-12)
 
 - **`@archwayai/cms-core@1.1.0`**: Exposed 6 explicit subpath exports (`./content-api-error`, `./content-id`, `./dates`, `./frontmatter-keys`, `./last-modified`, `./review-rejection`), hardened `ContentWriter` collection descriptor lookup so `visibility: 'internal'` refusals are never swallowed across mutation methods, and added 12 export-map, headless-boundary, and safety contract tests.
