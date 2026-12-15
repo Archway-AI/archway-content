@@ -187,6 +187,8 @@ import { dateModifiedOf } from '@archwayai/cms-core/dates'
 import { lastModifiedOf } from '@archwayai/cms-core/last-modified'
 import { BASE_OWNED_FRONTMATTER_KEYS } from '@archwayai/cms-core/frontmatter-keys'
 import { ContentApiError } from '@archwayai/cms-core/content-api-error'
+import { buildGateDoc, gatePublish } from '@archwayai/cms-core/studio-publish'
+import { BUILTIN_CONTENT_TYPES } from '@archwayai/cms-core/content-types'
 import { DS_THEMES, defineDsTheme, isDsTheme } from '@archwayai/docs-ui/theme'
 import { ARCHWAY_MARK_PATH } from '@archwayai/docs-ui/brand'
 import { parseMdxToBlocks, blocksToMdx, validateMdx } from '@archwayai/mdx-blocks'
@@ -227,6 +229,31 @@ assert.equal(dateModifiedOf('2026-01-15', '2026-03-01'), '2026-03-01')
 assert.equal(lastModifiedOf('2026-03-01', undefined).lastModifiedSource, 'frontmatter')
 assert.equal(BASE_OWNED_FRONTMATTER_KEYS.has('title'), true)
 assert.equal(new ContentApiError('DOCUMENT_NOT_FOUND', 'missing').code, 'DOCUMENT_NOT_FOUND')
+const legacyDetail = {
+  collection: 'posts',
+  slug: 'legacy-intro',
+  title: 'Legacy Intro',
+  description: 'A migrated post without a pinned contentId yet.',
+  draft: true,
+  permalink: '/blog/legacy-intro',
+  date: '2026-01-15',
+  storedDates: { date: '2026-01-15' },
+  body: 'Hello legacy corpus.',
+  author: 'Editorial Team',
+  tags: ['guides'],
+  fields: {},
+}
+assert.ok(buildGateDoc(legacyDetail, BUILTIN_CONTENT_TYPES).schemaIssues?.some((i) => i.path === 'contentId'))
+assert.equal(
+  buildGateDoc(legacyDetail, BUILTIN_CONTENT_TYPES, undefined, { requireContentId: false }).schemaIssues,
+  undefined
+)
+assert.equal(
+  gatePublish(legacyDetail, 'posts', [], undefined, undefined, BUILTIN_CONTENT_TYPES, undefined, undefined, {
+    requireContentId: false,
+  }).ok,
+  true
+)
 
 assert.deepEqual([...DS_THEMES], ['neutral', 'archway', 'paper', 'ink', 'mono', 'plat', 'press', 'console'])
 assert.equal(isDsTheme('mono'), true)
@@ -299,6 +326,7 @@ import { dateModifiedOf } from '@archwayai/cms-core/dates'
 import { lastModifiedOf, type LastModified } from '@archwayai/cms-core/last-modified'
 import { BASE_OWNED_FRONTMATTER_KEYS, topLevelFrontmatterKeyOf } from '@archwayai/cms-core/frontmatter-keys'
 import { ContentApiError, mapContentApiErrorStatus } from '@archwayai/cms-core/content-api-error'
+import { buildGateDoc, gatePublish, type GateDocOptions } from '@archwayai/cms-core/studio-publish'
 import { DsThemeScope, DsDataTable, DocsReadingLayout } from '@archwayai/docs-ui'
 import { DS_THEMES, defineDsTheme } from '@archwayai/docs-ui/theme'
 import { ArchwayMark } from '@archwayai/docs-ui/brand'
@@ -321,6 +349,9 @@ export type Check = [
   typeof topLevelFrontmatterKeyOf,
   typeof ContentApiError,
   typeof mapContentApiErrorStatus,
+  typeof buildGateDoc,
+  typeof gatePublish,
+  GateDocOptions,
   typeof DsThemeScope,
   typeof DsDataTable,
   typeof DocsReadingLayout,

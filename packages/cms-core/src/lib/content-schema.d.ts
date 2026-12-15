@@ -17,6 +17,12 @@ export interface BuildContentCollectionsOptions {
   extraPostFields?: Record<string, unknown>
   extraPageFields?: Record<string, unknown>
   titleMaxLength?: number
+  /**
+   * Require a pinned `contentId` in article/page frontmatter (default `true`).
+   * Set to `false` when migrating legacy corpora that predate pinned ids; any
+   * `contentId` that IS present is still validated for format and `<type>:` prefix.
+   */
+  requireContentId?: boolean
 }
 
 /**
@@ -56,5 +62,10 @@ export function validateBaseFrontmatter(
     /** The document's content-type name; enables the `contentId` `<type>:` prefix check. */
     typeName?: string
     titleMaxLength?: number
+    /**
+     * Require a pinned `contentId` in frontmatter (default `true`). When `false`,
+     * omitted `contentId` is accepted while any present value is still validated.
+     */
+    requireContentId?: boolean
   }
 ): BaseSchemaIssue[]
