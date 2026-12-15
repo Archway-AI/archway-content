@@ -145,6 +145,17 @@ export function sampleFieldProblem(value: unknown): string | null {
   return `Expected boolean, received ${value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value}`
 }
 
+export interface GateDocOptions {
+  /**
+   * Require a pinned `contentId` on stored documents (default `true`, matching
+   * `buildContentCollections`). Set to `false` when the consumer also configures
+   * `buildContentCollections({ requireContentId: false })` so legacy documents
+   * without `contentId` are not rejected; any present `contentId` is still
+   * validated for format and `<type>:` prefix.
+   */
+  requireContentId?: boolean
+}
+
 /**
  * Map a content-api document detail to the gate's input shape.
  *
@@ -155,7 +166,8 @@ export function sampleFieldProblem(value: unknown): string | null {
 export function buildGateDoc(
   detail: ContentDocumentDetail,
   contentTypes: readonly ContentTypeDescriptor[] = BUILTIN_CONTENT_TYPES,
-  titleMaxLength?: number
+  titleMaxLength?: number,
+  options?: GateDocOptions
 ): PublishGateDoc {
   const bounds = resolveGateBounds(detail.collection, contentTypes, titleMaxLength)
   // The stored dates, checked with the writer's own rule (#156). A draft that
@@ -185,9 +197,12 @@ export function buildGateDoc(
   // writer untouched, and the writer pins one on a legacy file it updates.
   // The reader sets `storedDates` for page-base documents too (possibly `{}`),
   // so this covers stored pages/docs/kb, not only article types.
-  const idProblem = detail.storedDates
-    ? contentIdProblem(detail.fields?.contentId, detail.collection)
-    : null
+  const requireContentId = options?.requireContentId ?? true
+  const rawContentId = detail.fields?.contentId
+  const idProblem =
+    detail.storedDates && (requireContentId || rawContentId !== undefined)
+      ? contentIdProblem(rawContentId, detail.collection)
+      : null
   // S2c: the shared-base `sample` flag (content-schema.mjs `sharedBaseFields`)
   // is `s.boolean().optional()`. It reaches this path only through `fields`
   // (it is a preserved key, not one the editor authors), so a hand-committed
@@ -296,7 +311,9 @@ export function gatePublish(
    * Scheduled documents (permalink → day), for the WARNING-level "Links to scheduled
    * content" finding. Omitted means no such check. Never blocks.
    */
-  scheduled?: ReadonlyMap<string, string>
+  scheduled?: ReadonlyMap<string, string>,
+  /** Optional gate flags (e.g. `{ requireContentId: false }` for legacy corpora). */
+  options?: GateDocOptions
 ): PublishGateResult {
   const slugs = new Set(publishedPostSlugs)
   if (publishedPermalinks !== undefined) {
@@ -306,7 +323,7 @@ export function gatePublish(
       paths.add(detail.permalink)
     }
     return runPublishGate(
-      buildGateDoc(detail, contentTypes, titleMaxLength),
+      buildGateDoc(detail, contentTypes, titleMaxLength, options),
       slugs,
       paths,
       documentRoutePrefixes,
@@ -318,7 +335,7 @@ export function gatePublish(
     slugs.add(detail.slug)
   }
   return runPublishGate(
-    buildGateDoc(detail, contentTypes, titleMaxLength),
+    buildGateDoc(detail, contentTypes, titleMaxLength, options),
     slugs,
     undefined,
     undefined,

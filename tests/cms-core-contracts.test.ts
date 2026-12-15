@@ -8,6 +8,12 @@ import {
   BUILTIN_CONTENT_TYPES,
   type ContentTypeDescriptor,
 } from '../packages/cms-core/src/lib/content-types.ts'
+import {
+  buildContentCollections,
+  validateBaseFrontmatter,
+} from '../packages/cms-core/src/lib/content-schema.mjs'
+import { buildGateDoc, gatePublish } from '../packages/cms-core/src/lib/studio-publish.ts'
+import type { ContentDocumentDetail } from '../packages/cms-core/src/lib/content-api.ts'
 import { createContentWriter } from '../packages/cms-core/src/lib/content-writer.ts'
 import {
   CONTENT_TYPE_NAME_MAX,
@@ -312,6 +318,163 @@ describe('@archwayai/cms-core 1.1.0 subpath helpers', () => {
     const err = new ContentApiError('GITHUB_UNAVAILABLE', 'unreachable')
     assert.equal(mapContentApiErrorStatus(err), 503)
     assert.equal(mapContentApiErrorStatus(new ContentApiError('DOCUMENT_NOT_FOUND', 'missing')), 404)
+  })
+})
+
+describe('@archwayai/cms-core 1.2.0 requireContentId option', () => {
+  const articleFrontmatter = {
+    title: 'Legacy post',
+    description: 'Migrated article without a pinned contentId yet.',
+    date: '2026-01-15',
+    author: 'Editorial Team',
+  }
+  const pageFrontmatter = {
+    title: 'Legacy page',
+    description: 'Migrated page without a pinned contentId yet.',
+  }
+
+  function makeStoredDetail(fields: Record<string, unknown> = {}): ContentDocumentDetail {
+    return {
+      collection: 'posts',
+      slug: 'legacy-post',
+      title: 'Legacy post',
+      description: 'A sufficiently descriptive summary for the publish gate lint check.',
+      draft: true,
+      permalink: '/blog/legacy-post',
+      date: '2026-01-15',
+      storedDates: { date: '2026-01-15' },
+      body: 'Hello world from a migrated document.',
+      author: 'Editorial Team',
+      tags: ['guides'],
+      fields,
+    }
+  }
+
+  it('requires contentId by default in validateBaseFrontmatter and allows omission when requireContentId is false', () => {
+    const defaultArticleIssues = validateBaseFrontmatter('article', articleFrontmatter, {
+      typeName: 'posts',
+    })
+    assert.ok(
+      defaultArticleIssues.some((i) => i.path === 'contentId'),
+      'default article validation must still require contentId'
+    )
+
+    const defaultPageIssues = validateBaseFrontmatter('page', pageFrontmatter, {
+      typeName: 'pages',
+    })
+    assert.ok(
+      defaultPageIssues.some((i) => i.path === 'contentId'),
+      'default page validation must still require contentId'
+    )
+
+    assert.deepEqual(
+      validateBaseFrontmatter('article', articleFrontmatter, {
+        typeName: 'posts',
+        requireContentId: false,
+      }),
+      []
+    )
+    assert.deepEqual(
+      validateBaseFrontmatter('page', pageFrontmatter, {
+        typeName: 'pages',
+        requireContentId: false,
+      }),
+      []
+    )
+    assert.deepEqual(
+      validateBaseFrontmatter(
+        'article',
+        { ...articleFrontmatter, contentId: 'posts:legacy-post' },
+        { typeName: 'posts', requireContentId: false }
+      ),
+      []
+    )
+  })
+
+  it('still validates format and <type>: prefix when contentId is present and requireContentId is false', () => {
+    for (const badValue of ['docs:wrong-prefix', 'Bad Id', '', null, 123]) {
+      const issues = validateBaseFrontmatter(
+        'article',
+        { ...articleFrontmatter, contentId: badValue },
+        { typeName: 'posts', requireContentId: false }
+      )
+      assert.ok(
+        issues.some((i) => i.path === 'contentId'),
+        `expected contentId rejection for ${JSON.stringify(badValue)}`
+      )
+    }
+  })
+
+  it('configures Velite collection schemas via buildContentCollections({ requireContentId })', () => {
+    const strictCols = buildContentCollections() as Record<
+      string,
+      { schema: { _def: { schema: { shape: Record<string, { safeParse: (v: unknown) => { success: boolean } }> } } } }
+    >
+    const legacyCols = buildContentCollections({ requireContentId: false }) as Record<
+      string,
+      { schema: { _def: { schema: { shape: Record<string, { safeParse: (v: unknown) => { success: boolean } }> } } } }
+    >
+
+    for (const col of ['posts', 'pages'] as const) {
+      assert.equal(strictCols[col].schema._def.schema.shape.contentId.safeParse(undefined).success, false)
+      assert.equal(legacyCols[col].schema._def.schema.shape.contentId.safeParse(undefined).success, true)
+      assert.equal(legacyCols[col].schema._def.schema.shape.contentId.safeParse(`${col}:ok`).success, true)
+      assert.equal(legacyCols[col].schema._def.schema.shape.contentId.safeParse('').success, false)
+      assert.equal(legacyCols[col].schema._def.schema.shape.contentId.safeParse('Bad Id').success, false)
+    }
+  })
+
+  it('aligns buildGateDoc and gatePublish with requireContentId: false while keeping invalid-id checks', () => {
+    const missingIdDetail = makeStoredDetail({})
+    const defaultDoc = buildGateDoc(missingIdDetail, BUILTIN_CONTENT_TYPES)
+    assert.ok(
+      defaultDoc.schemaIssues?.some((i) => i.path === 'contentId'),
+      'default buildGateDoc must reject stored doc missing contentId'
+    )
+    const defaultGate = gatePublish(missingIdDetail, 'posts', [])
+    assert.equal(defaultGate.ok, false)
+
+    const optionalDoc = buildGateDoc(missingIdDetail, BUILTIN_CONTENT_TYPES, undefined, {
+      requireContentId: false,
+    })
+    assert.equal(
+      optionalDoc.schemaIssues?.some((i) => i.path === 'contentId') ?? false,
+      false,
+      'requireContentId: false must allow absent contentId'
+    )
+    const optionalGate = gatePublish(
+      missingIdDetail,
+      'posts',
+      [],
+      undefined,
+      undefined,
+      BUILTIN_CONTENT_TYPES,
+      undefined,
+      undefined,
+      { requireContentId: false }
+    )
+    assert.equal(optionalGate.ok, true)
+
+    for (const badValue of ['docs:wrong-prefix', 'Bad Id', '', null]) {
+      const badDoc = buildGateDoc(
+        makeStoredDetail({ contentId: badValue }),
+        BUILTIN_CONTENT_TYPES,
+        undefined,
+        { requireContentId: false }
+      )
+      assert.ok(
+        badDoc.schemaIssues?.some((i) => i.path === 'contentId'),
+        `buildGateDoc must still reject invalid contentId ${JSON.stringify(badValue)}`
+      )
+    }
+
+    const validDoc = buildGateDoc(
+      makeStoredDetail({ contentId: 'posts:legacy-post' }),
+      BUILTIN_CONTENT_TYPES,
+      undefined,
+      { requireContentId: false }
+    )
+    assert.equal(validDoc.schemaIssues?.some((i) => i.path === 'contentId') ?? false, false)
   })
 })
 
