@@ -475,6 +475,28 @@ describe('@archwayai/cms-core 1.2.0 requireContentId option', () => {
       { requireContentId: false }
     )
     assert.equal(validDoc.schemaIssues?.some((i) => i.path === 'contentId') ?? false, false)
+
+    // Synthesized documents (no storedDates) still reject explicitly supplied invalid contentIds
+    // while keeping absent contentId allowed (the writer pins or preserves ids on save).
+    const synthesizedDetail = { ...makeStoredDetail({}), storedDates: undefined }
+    assert.equal(
+      buildGateDoc(synthesizedDetail, BUILTIN_CONTENT_TYPES).schemaIssues?.some(
+        (i) => i.path === 'contentId'
+      ) ?? false,
+      false
+    )
+    for (const badValue of ['docs:wrong-prefix', 'Bad Id', '', null, 123]) {
+      const badSynth = buildGateDoc(
+        { ...makeStoredDetail({ contentId: badValue }), storedDates: undefined },
+        BUILTIN_CONTENT_TYPES,
+        undefined,
+        { requireContentId: false }
+      )
+      assert.ok(
+        badSynth.schemaIssues?.some((i) => i.path === 'contentId'),
+        `synthesized buildGateDoc must still reject invalid contentId ${JSON.stringify(badValue)}`
+      )
+    }
   })
 })
 

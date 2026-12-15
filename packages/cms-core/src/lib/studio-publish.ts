@@ -200,7 +200,7 @@ export function buildGateDoc(
   const requireContentId = options?.requireContentId ?? true
   const rawContentId = detail.fields?.contentId
   const idProblem =
-    detail.storedDates && (requireContentId || rawContentId !== undefined)
+    rawContentId !== undefined || (requireContentId && Boolean(detail.storedDates))
       ? contentIdProblem(rawContentId, detail.collection)
       : null
   // S2c: the shared-base `sample` flag (content-schema.mjs `sharedBaseFields`)
