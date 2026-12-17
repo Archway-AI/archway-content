@@ -1,6 +1,6 @@
 {
   "name": "@archwayai/mdx-blocks",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Lossless, UI-free Apache-2.0 MDX ↔ structured block (VBlock) bridge with byte-exact rawMdx preservation for custom JSX, GFM tables, and non-standard Markdown.",
   "keywords": [
     "archway",

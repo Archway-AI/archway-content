@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-17 OIDC Trusted Publishing Release
+
+- **`@archwayai/cms-core@1.1.1`**, **`@archwayai/mdx-blocks@1.0.1`**, and **`@archwayai/cms-mcp@1.0.2`**: Patch releases published via GitHub Actions OIDC Trusted Publishing with SLSA v1 provenance.
+
 ## docs-ui 1.1.1 (2026-12-17)
 
 - **`@archwayai/docs-ui@1.1.1`**: Added `@archwayai/docs-ui/search-provider` (and re-exported `DsSearchProvider`, `DsSearchConfigProvider`, and `DsSearchTrigger` from `@archwayai/docs-ui/shell`) with zero static module edges to `DsSearchDialog` or `radix-ui` so Next.js 16 Turbopack layouts keep `DsSearchDialog` and Radix Dialog strictly on demand.

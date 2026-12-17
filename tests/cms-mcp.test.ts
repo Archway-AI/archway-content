@@ -594,7 +594,7 @@ describe('@archwayai/cms-mcp', () => {
 
       const ver = await execCli(['--version'])
       assert.equal(ver.code, 0)
-      assert.equal(ver.stdout.trim(), '1.0.1')
+      assert.equal(ver.stdout.trim(), '1.0.2')
 
       const types = await execCli([
         'types',
