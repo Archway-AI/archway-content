@@ -3,12 +3,13 @@
 import type { ReactNode, RefObject } from 'react'
 import { Dialog } from 'radix-ui'
 import { XIcon } from 'lucide-react'
+import { useDsPortalScope } from './useDsPortalScope.js'
 
 export interface DsMobileNavDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   openerRef?: RefObject<HTMLButtonElement | null>
-  container: HTMLElement | null
+  container?: HTMLElement | null
   siteName: string
   logo?: ReactNode
   children: ReactNode
@@ -23,9 +24,11 @@ export function DsMobileNavDrawer({
   logo,
   children,
 }: DsMobileNavDrawerProps) {
+  const scope = useDsPortalScope(container)
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal container={container}>
+      <Dialog.Portal container={scope.container}>
         <Dialog.Overlay data-slot="sheet-overlay" className="ds-sheet__overlay" />
         <Dialog.Content
           data-slot="sheet-content"
@@ -47,6 +50,14 @@ export function DsMobileNavDrawer({
             }
           }}
           onInteractOutside={(event) => {
+            if (
+              event.target instanceof Element &&
+              event.target.closest('[data-ds-search-pending]')
+            ) {
+              event.preventDefault()
+            }
+          }}
+          onFocusOutside={(event) => {
             if (
               event.target instanceof Element &&
               event.target.closest('[data-ds-search-pending]')

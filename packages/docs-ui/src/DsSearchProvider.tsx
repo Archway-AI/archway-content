@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -14,6 +15,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useDsPortalContainer } from './DsPortalContainer.js'
+import { useDsPortalScope } from './useDsPortalScope.js'
 import type { DsSearchDialogProps } from './DsSearchDialog.js'
 
 type DialogComponent = ComponentType<DsSearchDialogProps>
@@ -73,10 +75,16 @@ export function prefetchDsSearchDialog(): void {
   ensureSearchDialogLoaded()
 }
 
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+const NON_INERT_TAGS = /* @__PURE__ */ new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'LINK', 'META'])
+
 function isSafelyFocusable(el: HTMLElement | null): el is HTMLElement {
   if (!el || !el.isConnected) return false
   if (el.getClientRects().length === 0) return false
-  if (el.closest('[aria-hidden="true"]')) return false
+  if (el.closest('[aria-hidden="true"], [inert]')) return false
   return true
 }
 
@@ -97,7 +105,12 @@ function restorePendingFocus(target: HTMLElement | null, scope: ParentNode): voi
   }
   focusTarget()
   requestAnimationFrame(() => {
-    if (document.activeElement === null || document.activeElement === document.body) {
+    const active = document.activeElement
+    if (
+      active === null ||
+      active === document.body ||
+      (target && active !== target && !active.closest('[role="dialog"]'))
+    ) {
       focusTarget()
     }
   })
@@ -113,24 +126,112 @@ function SearchPendingDialog({
   onReload?: () => void
 }) {
   const container = useDsPortalContainer()
-  const portalTarget = container ?? (typeof document !== 'undefined' ? document.body : null)
+  const scope = useDsPortalScope(container)
+  const portalTarget = scope.container ?? (typeof document !== 'undefined' ? document.body : null)
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
+    const wrapper = wrapperRef.current
+    const dialog = dialogRef.current
+    if (!wrapper || !dialog) return
+
+    // Mark background siblings inert and aria-hidden up to document.body,
+    // including any open mobile drawer sibling inside the same portal root.
+    const saved: Array<{ el: HTMLElement; inert: boolean; ariaHidden: string | null }> = []
+    let cursor: HTMLElement | null = wrapper
+    while (cursor && cursor !== document.body) {
+      const parent: HTMLElement | null = cursor.parentElement
+      if (!parent) break
+      for (const child of Array.from(parent.children)) {
+        if (
+          child === cursor ||
+          !(child instanceof HTMLElement) ||
+          NON_INERT_TAGS.has(child.tagName) ||
+          child.hasAttribute('data-ds-search-pending')
+        ) {
+          continue
+        }
+        saved.push({
+          el: child,
+          inert: child.inert,
+          ariaHidden: child.getAttribute('aria-hidden'),
+        })
+        child.inert = true
+        child.setAttribute('aria-hidden', 'true')
+      }
+      cursor = parent
+    }
+
+    function focusInitial() {
+      const target = cancelRef.current ?? dialogRef.current
+      target?.focus({ preventScroll: true })
+    }
+
+    function onFocusIn(event: FocusEvent) {
+      const activeDialog = dialogRef.current
+      if (!activeDialog) return
+      const target = event.target
+      if (target instanceof Node && activeDialog.contains(target)) {
+        // Prevent an underlying FocusScope (such as DsMobileNavDrawer) from pulling focus back.
+        event.stopImmediatePropagation()
+        return
+      }
+      event.stopPropagation()
+      focusInitial()
+    }
+
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault()
-        event.stopPropagation()
+        event.stopImmediatePropagation()
         onClose()
+        return
+      }
+      if (event.key === 'Tab') {
+        const activeDialog = dialogRef.current
+        if (!activeDialog) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        const focusables = Array.from(
+          activeDialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        )
+        if (focusables.length === 0) {
+          activeDialog.focus({ preventScroll: true })
+          return
+        }
+        const currentIndex = focusables.indexOf(document.activeElement as HTMLElement)
+        const nextIndex = event.shiftKey
+          ? currentIndex <= 0
+            ? focusables.length - 1
+            : currentIndex - 1
+          : currentIndex === -1 || currentIndex >= focusables.length - 1
+            ? 0
+            : currentIndex + 1
+        focusables[nextIndex]?.focus({ preventScroll: true })
       }
     }
+
+    document.addEventListener('focusin', onFocusIn, true)
     document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
+    focusInitial()
+
+    return () => {
+      document.removeEventListener('focusin', onFocusIn, true)
+      document.removeEventListener('keydown', onKeyDown, true)
+      for (const entry of saved) {
+        entry.el.inert = entry.inert
+        if (entry.ariaHidden === null) entry.el.removeAttribute('aria-hidden')
+        else entry.el.setAttribute('aria-hidden', entry.ariaHidden)
+      }
+    }
   }, [onClose])
 
   if (!portalTarget) return null
 
   return createPortal(
-    <>
+    <div ref={wrapperRef} data-ds-search-pending="">
       <div
         data-ds-search-pending=""
         style={{ pointerEvents: 'auto' }}
@@ -142,6 +243,8 @@ function SearchPendingDialog({
         className="ds-u-3 ds-u-4 ds-u-5 ds-u-6 ds-u-7 ds-u-8 ds-u-9 ds-u-10"
       />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         data-ds-search-pending=""
         role="dialog"
         aria-modal="true"
@@ -155,6 +258,7 @@ function SearchPendingDialog({
             {failed ? 'Search couldn’t load. Reload this page to try again.' : 'Loading search…'}
           </p>
           <button
+            ref={cancelRef}
             type="button"
             className="ds-search-feedback__cancel"
             onClick={(event) => {
@@ -178,7 +282,7 @@ function SearchPendingDialog({
           ) : null}
         </div>
       </div>
-    </>,
+    </div>,
     portalTarget
   )
 }
@@ -244,6 +348,7 @@ export function DsSearchProvider({
   const loadIndex = loader ?? configuredLoader?.loadIndex
   const enabled = Boolean(loadIndex)
   const container = useDsPortalContainer()
+  const portalScope = useDsPortalScope(container)
   const loaderState = useSyncExternalStore(
     subscribeLoader,
     getLoaderSnapshot,
@@ -257,9 +362,12 @@ export function DsSearchProvider({
 
   const closePending = useCallback(() => {
     setOpen(false)
-    const scope = container?.closest('[data-ds-root]') ?? document
-    restorePendingFocus(activeTriggerRef.current?.current ?? null, scope)
-  }, [container])
+    const scopeEl =
+      portalScope.container instanceof Element
+        ? portalScope.container.closest('[data-ds-root]')
+        : null
+    restorePendingFocus(activeTriggerRef.current?.current ?? null, scopeEl ?? document)
+  }, [portalScope.container])
 
   useEffect(() => {
     if (!enabled || shortcut === false) return
