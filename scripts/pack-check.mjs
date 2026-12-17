@@ -312,6 +312,11 @@ import { DS_THEMES, defineDsTheme } from '@archwayai/docs-ui/theme'
 import { DsThemeProvider, useDsTheme } from '@archwayai/docs-ui/theme-provider'
 import { DsPortalContainerContext, useDsPortalContainer, DsScopeRoot } from '@archwayai/docs-ui/portal'
 import { DsSearchProvider, DsSearchTrigger, prefetchDsSearchDialog } from '@archwayai/docs-ui/search'
+import {
+  DsSearchConfigProvider as SearchConfigProviderSubpath,
+  DsSearchProvider as SearchProviderOnlySubpath,
+  DsSearchTrigger as SearchTriggerOnlySubpath,
+} from '@archwayai/docs-ui/search-provider'
 import { DsSidebarNav, DsToc, DsBreadcrumb, DsTabs, DsMobileNav } from '@archwayai/docs-ui/navigation'
 import { DocsReadingLayout as ReadingLayoutSubpath, DsPageHeader, DsCardGrid } from '@archwayai/docs-ui/reading'
 import { DsProductHome, DsHomeButton } from '@archwayai/docs-ui/home'
@@ -354,6 +359,9 @@ export type Check = [
   typeof DsSearchProvider,
   typeof DsSearchTrigger,
   typeof prefetchDsSearchDialog,
+  typeof SearchConfigProviderSubpath,
+  typeof SearchProviderOnlySubpath,
+  typeof SearchTriggerOnlySubpath,
   typeof DsSidebarNav,
   typeof DsToc,
   typeof DsBreadcrumb,
