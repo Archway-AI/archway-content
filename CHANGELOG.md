@@ -1,5 +1,9 @@
 # Changelog
 
+## docs-ui 1.1.0 (2026-12-17)
+
+- **`@archwayai/docs-ui@1.1.0`**: Added nine explicit subpath exports (`./shell`, `./theme-provider`, `./portal`, `./search`, `./navigation`, `./reading`, `./home`, `./data-table`, `./icons`), lazy-loaded `DsSearchDialog` and `DsMobileNavDrawer` on demand with modal focus-trap and `useDsPortalScope` portal preservation, made module evaluation pure for tree-shaking (`DsDataTable` lazy `getTableFeatures()`, split `DsButton` and `DsCollapsible`, removed unused `tailwind-merge` imports), and forwarded optional `prefetch` in `DsFooter`.
+
 ## 1.1.1 / cms-mcp 1.0.1 (2026-12-13)
 
 - **`@archwayai/cms-mcp@1.0.1`**: Bumped release metadata for Official MCP Registry publication (`packages/cms-mcp/server.json` conforming to the `2025-12-11` schema, `mcpName: "io.github.Archway-AI/cms-mcp"`, and `cms-mcp` default bin alias alongside `archway-cms-mcp` and `archway-cms`).
