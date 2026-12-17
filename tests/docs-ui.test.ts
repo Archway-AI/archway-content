@@ -3,7 +3,8 @@ import { createRequire } from 'node:module'
 import { describe, it } from 'node:test'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { posix, join, resolve } from 'node:path'
+import ts from 'typescript'
 import {
   DS_THEMES,
   DS_THEME_FONTS,
@@ -198,7 +199,36 @@ describe('@archwayai/docs-ui', () => {
     const footerJs = readFileSync(resolve(DIST_DIR, 'DsFooter.js'), 'utf8')
     assert.ok(footerJs.includes('prefetch'))
 
-    // Verify shell.js and search-provider.js have zero static module edges to DsSearchDialog or radix-ui
+    // Walk the static ESM AST graph from shell.js and search-provider.js to catch
+    // single-line, multi-line, side-effect, and subpath imports of DsSearchDialog or radix-ui.
+    const collectStaticSpecifiers = (fileName: string, src: string): string[] => {
+      const sf = ts.createSourceFile(fileName, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+      const specs: string[] = []
+      const visit = (node: ts.Node) => {
+        if (
+          (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+          node.moduleSpecifier &&
+          ts.isStringLiteral(node.moduleSpecifier)
+        ) {
+          specs.push(node.moduleSpecifier.text)
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(sf)
+      return specs
+    }
+
+    const isForbiddenStaticSpecifier = (fromRel: string, spec: string): boolean => {
+      if (spec === 'radix-ui' || spec.startsWith('radix-ui/') || spec.startsWith('@radix-ui/')) {
+        return true
+      }
+      if (spec.startsWith('./') || spec.startsWith('../')) {
+        const target = posix.normalize(posix.join(posix.dirname(fromRel), spec))
+        return target === 'DsSearchDialog.js'
+      }
+      return false
+    }
+
     const checkNoStaticDialogOrRadix = (entryFile: string) => {
       const visited = new Set<string>()
       const queue = [entryFile]
@@ -207,25 +237,41 @@ describe('@archwayai/docs-ui', () => {
         if (visited.has(rel)) continue
         visited.add(rel)
         const src = readFileSync(resolve(DIST_DIR, rel), 'utf8')
-        assert.equal(
-          /\b(?:import|export)\b[^;\n]*from\s+["']radix-ui["']/.test(src),
-          false,
-          `${entryFile} statically reaches radix-ui via ${rel}`
-        )
-        assert.equal(
-          /\b(?:import|export)\b[^;\n]*from\s+["']\.\/DsSearchDialog\.js["']/.test(src),
-          false,
-          `${entryFile} statically reaches DsSearchDialog.js via ${rel}`
-        )
-        for (const match of src.matchAll(
-          /\b(?:import|export)\b[^;\n]*from\s+["'](\.\/[^"']+\.js)["']/g
-        )) {
-          queue.push(match[1].replace(/^\.\//, ''))
+        for (const spec of collectStaticSpecifiers(rel, src)) {
+          assert.equal(
+            isForbiddenStaticSpecifier(rel, spec),
+            false,
+            `${entryFile} statically reaches forbidden module "${spec}" via ${rel}`
+          )
+          if (spec.startsWith('./') || spec.startsWith('../')) {
+            const nextRel = posix.normalize(posix.join(posix.dirname(rel), spec))
+            if (nextRel.endsWith('.js')) queue.push(nextRel)
+          }
         }
       }
     }
     checkNoStaticDialogOrRadix('shell.js')
     checkNoStaticDialogOrRadix('search-provider.js')
+
+    // Self-check: AST static-edge detector flags multi-line and side-effect static imports
+    // while ignoring dynamic import() and type-stripped/commented text.
+    const syntheticMultiLine = `
+      import {
+        DsSearchDialog,
+      } from './DsSearchDialog.js'
+      import 'radix-ui/internal'
+    `
+    assert.deepEqual(
+      collectStaticSpecifiers('synthetic.js', syntheticMultiLine).filter((s) =>
+        isForbiddenStaticSpecifier('synthetic.js', s)
+      ),
+      ['./DsSearchDialog.js', 'radix-ui/internal']
+    )
+    const syntheticDynamicOnly = `
+      // import './DsSearchDialog.js'
+      export const load = () => import('./DsSearchDialog.js')
+    `
+    assert.deepEqual(collectStaticSpecifiers('dynamic.js', syntheticDynamicOnly), [])
   })
 
   it('tree-shakes root and subpath bundles without leaking TanStack Table, eager Radix Dialog, or DsSearchDialog', async () => {
