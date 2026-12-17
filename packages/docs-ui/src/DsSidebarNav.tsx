@@ -3,8 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link.js'
 import { ChevronRightIcon } from 'lucide-react'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './primitives.js'
-import { cn } from './utils.js'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './DsCollapsible.js'
 import type { DocsNavGroup as DsNavGroup } from '@archwayai/cms-core/docs-nav'
 
 function computeOpenGroups(groups: DsNavGroup[], currentSlug: string | undefined) {
@@ -62,7 +61,11 @@ export function DsSidebarNav({
                     <li key={item.href}>
                       <Link
                         href={item.href}
-                        className={cn('ds-nav__link ds-unstyled', isCurrent && 'is-current')}
+                        className={
+                          isCurrent
+                            ? 'ds-nav__link ds-unstyled is-current'
+                            : 'ds-nav__link ds-unstyled'
+                        }
                         aria-current={isCurrent ? 'page' : undefined}
                       >
                         {item.title}

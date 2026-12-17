@@ -116,7 +116,8 @@ export function useDsPortalContainerStore(): readonly [DsPortalContainerStore, D
   return pair
 }
 
-export const DsPortalContainerContext = createContext<DsPortalContainerStore>(NO_CONTAINER)
+export const DsPortalContainerContext =
+  /* @__PURE__ */ createContext<DsPortalContainerStore>(NO_CONTAINER)
 
 /**
  * The element this returns is null on the server and through hydration, and becomes the portal
@@ -131,7 +132,8 @@ export function useDsPortalContainer(): HTMLElement | null {
   return useStoreElement(useContext(DsPortalContainerContext))
 }
 
-export const DsScopePortalContext = createContext<DsPortalContainerStore>(NO_CONTAINER)
+export const DsScopePortalContext =
+  /* @__PURE__ */ createContext<DsPortalContainerStore>(NO_CONTAINER)
 
 export function useDsScopePortalContainer(): HTMLElement | null {
   return useStoreElement(useContext(DsScopePortalContext))

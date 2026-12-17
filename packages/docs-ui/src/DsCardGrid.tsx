@@ -1,6 +1,5 @@
 import Link from 'next/link.js'
 import type { ReactNode } from 'react'
-import { cn } from './utils.js'
 import { DsIcon } from './DsIcon.js'
 import type { DsIconConcept } from './icons.js'
 
@@ -29,7 +28,7 @@ export function DsCardGrid({
   const hasIcons = items.some((item) => item.icon != null && item.icon !== false)
   return (
     <ul
-      className={cn('ds-cards', className)}
+      className={className ? `ds-cards ${className}` : 'ds-cards'}
       data-ds-card-layout={layout}
       data-ds-card-columns={layout === 'grid' ? columns : undefined}
       data-ds-icons={hasIcons || undefined}

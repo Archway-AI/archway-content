@@ -158,7 +158,7 @@ export const DS_ICON_REGISTRY = {
 
 export type DsIconConcept = keyof typeof DS_ICON_REGISTRY
 
-export const DS_ICON_CONCEPTS = Object.keys(DS_ICON_REGISTRY) as DsIconConcept[]
+export const DS_ICON_CONCEPTS = /* @__PURE__ */ Object.keys(DS_ICON_REGISTRY) as DsIconConcept[]
 
 export const DS_ICON_GROUPS: Record<DsIconGroup, string> = {
   surface: 'Content surfaces',
