@@ -1,18 +1,19 @@
 'use client'
 
-import { lazy, Suspense, useRef, type RefObject } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { cn } from './utils.js'
 import { useDsPortalContainer } from './DsPortalContainer.js'
+import {
+  ensureSearchDialogBodyLoaded,
+  getSearchDialogBodySnapshot,
+  getServerSearchDialogBodySnapshot,
+  subscribeSearchDialogBody,
+} from './searchBodyLoader.js'
 import type { SearchDoc as DsSearchDoc } from '@archwayai/cms-core/search'
 
 import { DS_SEARCH_COPY, type DsSearchCopy } from './search-copy.js'
 
-const LazySearchBody = /* @__PURE__ */ lazy(() =>
-  import('./DsSearchDialogBody.js')
-    .then((module) => ({ default: module.DsSearchDialogBody }))
-    .catch(() => ({ default: SearchBodyFailure }))
-)
 function SearchBodyFeedback({
   failed = false,
   onClose,
@@ -37,9 +38,6 @@ function SearchBodyFeedback({
       ) : null}
     </div>
   )
-}
-function SearchBodyFailure({ onClose, onReload }: { onClose: () => void; onReload?: () => void }) {
-  return <SearchBodyFeedback failed onClose={onClose} onReload={onReload} />
 }
 
 export interface DsSearchDialogProps {
@@ -107,6 +105,19 @@ export function DsSearchDialog({
   const inputRef = useRef<HTMLInputElement>(null)
   const container = useDsPortalContainer()
   const restoreGenerations = useRef(0)
+  const bodyState = useSyncExternalStore(
+    subscribeSearchDialogBody,
+    getSearchDialogBodySnapshot,
+    getServerSearchDialogBodySnapshot
+  )
+
+  useEffect(() => {
+    if (open) {
+      void ensureSearchDialogBodyLoaded({ retry: true })
+    }
+  }, [open])
+
+  const LoadedSearchBody = bodyState.Component
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -140,8 +151,8 @@ export function DsSearchDialog({
             {copy?.description ?? DS_SEARCH_COPY.description}
           </DialogPrimitive.Description>
 
-          <Suspense fallback={<SearchBodyFeedback onClose={() => onOpenChange(false)} />}>
-            <LazySearchBody
+          {LoadedSearchBody ? (
+            <LoadedSearchBody
               copy={copy}
               open={open}
               peekIndex={peekIndex}
@@ -152,7 +163,13 @@ export function DsSearchDialog({
               inputRef={inputRef}
               onClose={() => onOpenChange(false)}
             />
-          </Suspense>
+          ) : (
+            <SearchBodyFeedback
+              failed={bodyState.status === 'error'}
+              onClose={() => onOpenChange(false)}
+              onReload={onReload}
+            />
+          )}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

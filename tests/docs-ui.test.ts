@@ -219,12 +219,18 @@ describe('@archwayai/docs-ui', () => {
     }
 
     const isForbiddenStaticSpecifier = (fromRel: string, spec: string): boolean => {
-      if (spec === 'radix-ui' || spec.startsWith('radix-ui/') || spec.startsWith('@radix-ui/')) {
+      if (
+        spec === 'radix-ui' ||
+        spec.startsWith('radix-ui/') ||
+        spec.startsWith('@radix-ui/') ||
+        spec === '@archwayai/cms-core' ||
+        spec.startsWith('@archwayai/cms-core/')
+      ) {
         return true
       }
       if (spec.startsWith('./') || spec.startsWith('../')) {
         const target = posix.normalize(posix.join(posix.dirname(fromRel), spec))
-        return target === 'DsSearchDialog.js'
+        return target === 'DsSearchDialog.js' || target === 'DsSearchDialogBody.js'
       }
       return false
     }
@@ -252,6 +258,32 @@ describe('@archwayai/docs-ui', () => {
     }
     checkNoStaticDialogOrRadix('shell.js')
     checkNoStaticDialogOrRadix('search-provider.js')
+
+    // DsSearchDialog must keep DsSearchDialogBody and @archwayai/cms-core dynamic (optional peer)
+    // and avoid React.lazy/Suspense which triggers React 19's ~300ms fallback throttle on first open.
+    const searchDialogJs = readFileSync(resolve(DIST_DIR, 'DsSearchDialog.js'), 'utf8')
+    const searchDialogStaticSpecs = collectStaticSpecifiers('DsSearchDialog.js', searchDialogJs)
+    assert.equal(
+      searchDialogStaticSpecs.some(
+        (spec) =>
+          spec === './DsSearchDialogBody.js' ||
+          spec === '@archwayai/cms-core' ||
+          spec.startsWith('@archwayai/cms-core/')
+      ),
+      false,
+      'DsSearchDialog.js must not statically import DsSearchDialogBody or @archwayai/cms-core'
+    )
+    assert.equal(
+      /\bSuspense\b|\blazy\b/.test(searchDialogJs),
+      false,
+      'DsSearchDialog.js must load DsSearchDialogBody without React.lazy/Suspense'
+    )
+
+    const searchProviderJs = readFileSync(resolve(DIST_DIR, 'DsSearchProvider.js'), 'utf8')
+    assert.ok(
+      searchProviderJs.includes('ensureSearchDialogBodyLoaded'),
+      'DsSearchProvider.js must preload DsSearchDialogBody in parallel with DsSearchDialog'
+    )
 
     // Self-check: AST static-edge detector flags multi-line and side-effect static imports
     // while ignoring dynamic import() and type-stripped/commented text.

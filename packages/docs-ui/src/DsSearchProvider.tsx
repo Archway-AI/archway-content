@@ -16,6 +16,7 @@ import {
 import { createPortal } from 'react-dom'
 import { useDsPortalContainer } from './DsPortalContainer.js'
 import { useDsPortalScope } from './useDsPortalScope.js'
+import { ensureSearchDialogBodyLoaded } from './searchBodyLoader.js'
 import type { DsSearchDialogProps } from './DsSearchDialog.js'
 
 type DialogComponent = ComponentType<DsSearchDialogProps>
@@ -35,6 +36,7 @@ function emitLoaderState() {
 }
 
 function ensureSearchDialogLoaded({ retry = false }: { retry?: boolean } = {}): void {
+  const bodyLoad = ensureSearchDialogBodyLoaded({ retry })
   if (dialogState.status === 'ready' || dialogPromise) {
     return
   }
@@ -43,8 +45,8 @@ function ensureSearchDialogLoaded({ retry = false }: { retry?: boolean } = {}): 
   }
   dialogState = { status: 'loading', Component: null }
   emitLoaderState()
-  dialogPromise = import('./DsSearchDialog.js')
-    .then((mod) => {
+  dialogPromise = Promise.all([import('./DsSearchDialog.js'), bodyLoad])
+    .then(([mod]) => {
       dialogState = { status: 'ready', Component: mod.DsSearchDialog }
     })
     .catch(() => {
