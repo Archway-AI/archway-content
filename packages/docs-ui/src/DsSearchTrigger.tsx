@@ -3,7 +3,7 @@
 import { useRef } from 'react'
 import { SearchIcon } from 'lucide-react'
 import { cn } from './utils.js'
-import { useDsSearch } from './DsSearchProvider.js'
+import { prefetchDsSearchDialog, useDsSearch } from './DsSearchProvider.js'
 
 export interface DsSearchTriggerProps {
   className?: string
@@ -21,6 +21,8 @@ export function DsSearchTrigger({ className, variant = 'compact' }: DsSearchTrig
       type="button"
       data-ds-search-trigger=""
       disabled={!enabled}
+      onMouseEnter={prefetchDsSearchDialog}
+      onFocus={prefetchDsSearchDialog}
       onClick={() => openSearch(triggerRef)}
       aria-label="Search"
       aria-haspopup="dialog"

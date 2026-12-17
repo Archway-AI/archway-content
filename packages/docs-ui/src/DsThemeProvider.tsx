@@ -16,7 +16,7 @@ interface DsThemeContextValue {
   hrefFor: (href: string) => string
 }
 
-const DsThemeContext = createContext<DsThemeContextValue | null>(null)
+const DsThemeContext = /* @__PURE__ */ createContext<DsThemeContextValue | null>(null)
 
 const identity = (href: string) => href
 

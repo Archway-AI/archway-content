@@ -1,32 +1,29 @@
 'use client'
 
 import type { ComponentProps, ReactNode } from 'react'
-import { Dialog, Collapsible as PrimitiveCollapsible } from 'radix-ui'
+import { Dialog } from 'radix-ui'
 import { XIcon } from 'lucide-react'
-import { cn } from './utils.js'
 import { useDsPortalScope } from './useDsPortalScope.js'
+export { Button } from './DsButton.js'
+export { Collapsible, CollapsibleContent, CollapsibleTrigger } from './DsCollapsible.js'
 
-export function Button({
-  variant = 'default',
-  size = 'default',
-  className,
-  ...props
-}: ComponentProps<'button'> & { variant?: string; size?: string }) {
-  return (
-    <button
-      data-slot="button"
-      data-variant={variant}
-      type="button"
-      className={cn('ds-button', `ds-button--${variant}`, `ds-button--${size}`, className)}
-      {...props}
-    />
-  )
+function joinClasses(...parts: Array<string | false | null | undefined>): string {
+  return parts.filter(Boolean).join(' ')
 }
-export const Sheet = Dialog.Root
-export const SheetTrigger = Dialog.Trigger
-export const SheetTitle = Dialog.Title
+
+export function Sheet(props: ComponentProps<typeof Dialog.Root>) {
+  return <Dialog.Root {...props} />
+}
+export function SheetTrigger(props: ComponentProps<typeof Dialog.Trigger>) {
+  return <Dialog.Trigger {...props} />
+}
+export function SheetTitle(props: ComponentProps<typeof Dialog.Title>) {
+  return <Dialog.Title {...props} />
+}
 export function SheetHeader({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="sheet-header" className={cn('ds-sheet__head', className)} {...props} />
+  return (
+    <div data-slot="sheet-header" className={joinClasses('ds-sheet__head', className)} {...props} />
+  )
 }
 export function SheetContent({
   container,
@@ -46,7 +43,7 @@ export function SheetContent({
       <Dialog.Content
         data-slot="sheet-content"
         aria-describedby={undefined}
-        className={cn('ds-sheet', `ds-sheet--${side}`, className)}
+        className={joinClasses('ds-sheet', `ds-sheet--${side}`, className)}
         {...props}
       >
         {children}
@@ -57,13 +54,4 @@ export function SheetContent({
       </Dialog.Content>
     </Dialog.Portal>
   )
-}
-export function Collapsible(props: ComponentProps<typeof PrimitiveCollapsible.Root>) {
-  return <PrimitiveCollapsible.Root data-slot="collapsible" {...props} />
-}
-export function CollapsibleTrigger(props: ComponentProps<typeof PrimitiveCollapsible.Trigger>) {
-  return <PrimitiveCollapsible.Trigger data-slot="collapsible-trigger" {...props} />
-}
-export function CollapsibleContent(props: ComponentProps<typeof PrimitiveCollapsible.Content>) {
-  return <PrimitiveCollapsible.Content data-slot="collapsible-content" {...props} />
 }

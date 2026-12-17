@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import { describe, it } from 'node:test'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import {
   DS_THEMES,
   DS_THEME_FONTS,
@@ -69,7 +71,11 @@ describe('@archwayai/docs-ui', () => {
       selection: { row1: true },
       selectionCleared: false,
     }
-    const searched = dsDataTableReduce(initial, { type: 'search', search: 'archway' }, { server: true })
+    const searched = dsDataTableReduce(
+      initial,
+      { type: 'search', search: 'archway' },
+      { server: true }
+    )
     assert.equal(searched.state.search, 'archway')
     assert.equal(searched.state.selectionCleared, true)
     assert.equal(searched.effects[0]?.type, 'query')
@@ -109,7 +115,11 @@ describe('@archwayai/docs-ui', () => {
       'chromeTypes.js',
       'ds-chrome.css',
     ]) {
-      assert.equal(existsSync(resolve(DIST_DIR, forbidden)), false, `unexpected dist file: ${forbidden}`)
+      assert.equal(
+        existsSync(resolve(DIST_DIR, forbidden)),
+        false,
+        `unexpected dist file: ${forbidden}`
+      )
     }
     const shippedThemes = readdirSync(resolve(DIST_DIR, 'themes'))
       .filter((file) => file.endsWith('.css'))
@@ -124,5 +134,229 @@ describe('@archwayai/docs-ui', () => {
       'plat.css',
       'press.css',
     ])
+  })
+
+  it('resolves every package.json subpath export to built dist artifacts', () => {
+    const pkgRoot = resolve(DIST_DIR, '..')
+    const manifest = JSON.parse(readFileSync(resolve(pkgRoot, 'package.json'), 'utf8')) as {
+      exports: Record<string, string | { import?: string; types?: string }>
+    }
+
+    const expectedSubpaths = [
+      '.',
+      './shell',
+      './theme',
+      './theme-provider',
+      './portal',
+      './search',
+      './search-body',
+      './navigation',
+      './reading',
+      './home',
+      './data-table',
+      './data-table-model',
+      './icons',
+      './brand',
+    ]
+
+    for (const subpath of expectedSubpaths) {
+      const target = manifest.exports[subpath]
+      assert.ok(target && typeof target === 'object', `missing object export for ${subpath}`)
+      assert.ok(target.import, `missing import target for ${subpath}`)
+      assert.ok(target.types, `missing types target for ${subpath}`)
+      assert.equal(
+        existsSync(resolve(pkgRoot, target.import)),
+        true,
+        `missing built ESM file for ${subpath}: ${target.import}`
+      )
+      assert.equal(
+        existsSync(resolve(pkgRoot, target.types)),
+        true,
+        `missing built declaration file for ${subpath}: ${target.types}`
+      )
+    }
+  })
+
+  it('keeps DsMobileNav lazy-loaded, theme-wired, and free of static radix-ui imports, and forwards DsFooter prefetch', () => {
+    const mobileNavJs = readFileSync(resolve(DIST_DIR, 'DsMobileNav.js'), 'utf8')
+    assert.equal(
+      mobileNavJs.includes('from "radix-ui"') || mobileNavJs.includes("from 'radix-ui'"),
+      false
+    )
+    assert.ok(mobileNavJs.includes('import("./DsMobileNavDrawer.js")'))
+    assert.ok(mobileNavJs.includes('hrefFor(tab.href)'))
+    assert.ok(mobileNavJs.includes('onClickCapture'))
+    assert.match(mobileNavJs, /const decorated = hrefFor\(href\)[\s\S]*router\.push\(decorated\)/)
+    assert.equal(mobileNavJs.includes('useSearchParams'), false)
+    assert.equal(mobileNavJs.includes('window.location'), false)
+
+    const dataTableJs = readFileSync(resolve(DIST_DIR, 'DsDataTable.js'), 'utf8')
+    assert.equal(/^const features = tableFeatures\(/m.test(dataTableJs), false)
+    assert.ok(dataTableJs.includes('function getTableFeatures()'))
+
+    const footerJs = readFileSync(resolve(DIST_DIR, 'DsFooter.js'), 'utf8')
+    assert.ok(footerJs.includes('prefetch'))
+  })
+
+  it('tree-shakes root and subpath bundles without leaking TanStack Table, eager Radix Dialog, or DsSearchDialog', async () => {
+    const docsUiRequire = createRequire(resolve(DIST_DIR, '../package.json'))
+    const esbuild = docsUiRequire('esbuild') as typeof import('esbuild')
+
+    const external = [
+      'react',
+      'react-dom',
+      'react/jsx-runtime',
+      'next',
+      'next/*',
+      'lucide-react',
+      '@archwayai/cms-core',
+      '@archwayai/cms-core/*',
+    ]
+
+    async function bundleSyncClosure(code: string) {
+      const result = await esbuild.build({
+        stdin: { contents: code, resolveDir: DIST_DIR, loader: 'js' },
+        bundle: true,
+        splitting: true,
+        format: 'esm',
+        outdir: join(tmpdir(), 'archway-docs-ui-treeshake-test'),
+        write: false,
+        metafile: true,
+        minify: true,
+        treeShaking: true,
+        external,
+        define: { 'process.env.NODE_ENV': '"production"' },
+      })
+
+      const outputs = result.metafile!.outputs
+      const entryKey = Object.keys(outputs).find((key) => key.endsWith('stdin.js'))
+      assert.ok(entryKey, 'esbuild output missing stdin.js entry')
+
+      const visited = new Set<string>()
+      const stack = [entryKey]
+      while (stack.length > 0) {
+        const key = stack.pop()!
+        if (visited.has(key)) continue
+        visited.add(key)
+        const out = outputs[key]
+        if (!out) continue
+        for (const imp of out.imports) {
+          if (imp.kind === 'import-statement' && !imp.external && outputs[imp.path]) {
+            stack.push(imp.path)
+          }
+        }
+      }
+
+      let syncBytes = 0
+      const syncInputs = new Set<string>()
+      for (const key of visited) {
+        const out = outputs[key]
+        if (!out) continue
+        syncBytes += out.bytes
+        for (const input of Object.keys(out.inputs)) syncInputs.add(input)
+      }
+
+      const allOutputInputs = new Set<string>()
+      for (const out of Object.values(outputs)) {
+        for (const input of Object.keys(out.inputs)) allOutputInputs.add(input)
+      }
+
+      return {
+        syncBytes,
+        totalChunks: result.outputFiles.length,
+        syncInputs: [...syncInputs],
+        allOutputInputs: [...allOutputInputs],
+      }
+    }
+
+    const shellFromRoot = await bundleSyncClosure(
+      `import { DsSiteShell, DsThemeProvider, DsHeader, DsFooter } from './index.js'; console.log(DsSiteShell, DsThemeProvider, DsHeader, DsFooter);`
+    )
+    assert.equal(
+      shellFromRoot.syncInputs.some((i) => i.includes('@tanstack/react-table')),
+      false
+    )
+    assert.equal(
+      shellFromRoot.syncInputs.some((i) => i.includes('DsDataTable')),
+      false
+    )
+    assert.equal(
+      shellFromRoot.syncInputs.some((i) => i.includes('radix-ui')),
+      false
+    )
+    assert.equal(
+      shellFromRoot.syncInputs.some((i) => i.includes('DsSearchDialog')),
+      false
+    )
+    assert.equal(
+      shellFromRoot.syncInputs.some((i) => i.includes('DsMobileNavDrawer')),
+      false
+    )
+    assert.equal(
+      shellFromRoot.allOutputInputs.some((i) => i.includes('DsSearchDialog')),
+      true
+    )
+    assert.equal(
+      shellFromRoot.allOutputInputs.some((i) => i.includes('DsMobileNavDrawer')),
+      true
+    )
+
+    const readingFromRoot = await bundleSyncClosure(
+      `import { DocsReadingLayout } from './index.js'; console.log(DocsReadingLayout);`
+    )
+    assert.equal(
+      readingFromRoot.syncInputs.some((i) => i.includes('@tanstack/react-table')),
+      false
+    )
+    assert.equal(
+      readingFromRoot.syncInputs.some((i) => i.includes('radix-ui')),
+      false
+    )
+    assert.equal(
+      readingFromRoot.syncInputs.some((i) => i.includes('tailwind-merge')),
+      false
+    )
+    assert.ok(
+      readingFromRoot.syncBytes < 15_000,
+      `expected lightweight reading bundle, got ${readingFromRoot.syncBytes} B`
+    )
+
+    const themeSubpath = await bundleSyncClosure(
+      `import { DsThemeProvider, useDsTheme } from './theme-provider.js'; console.log(DsThemeProvider, useDsTheme);`
+    )
+    assert.equal(themeSubpath.totalChunks, 1)
+    assert.equal(
+      themeSubpath.syncInputs.some((i) => i.includes('@tanstack/react-table')),
+      false
+    )
+    assert.equal(
+      themeSubpath.syncInputs.some((i) => i.includes('radix-ui')),
+      false
+    )
+    assert.equal(
+      themeSubpath.syncInputs.some((i) => i.includes('tailwind-merge')),
+      false
+    )
+    assert.ok(
+      themeSubpath.syncBytes < 3_000,
+      `expected tiny theme-provider bundle, got ${themeSubpath.syncBytes} B`
+    )
+
+    const homeSubpath = await bundleSyncClosure(
+      `import { DsProductHome } from './home.js'; console.log(DsProductHome);`
+    )
+    assert.equal(homeSubpath.totalChunks, 1)
+    assert.equal(
+      homeSubpath.syncInputs.some((i) => i.includes('radix-ui')),
+      false
+    )
+    assert.equal(
+      homeSubpath.syncInputs.some((i) => i.includes('tailwind-merge')),
+      false
+    )
+    assert.ok(
+      homeSubpath.syncBytes < 15_000,
+      `expected lightweight home bundle, got ${homeSubpath.syncBytes} B`
+    )
   })
 })

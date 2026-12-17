@@ -2,7 +2,7 @@
 
 import Link from 'next/link.js'
 import { useId, useState } from 'react'
-import { Button } from './primitives.js'
+import { Button } from './DsButton.js'
 import type { DocsNavItem as DsNavItem } from '@archwayai/cms-core/docs-nav'
 
 export function DsRelated({ items }: { items: DsNavItem[] }) {

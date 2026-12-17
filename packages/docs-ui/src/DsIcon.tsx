@@ -23,9 +23,8 @@ export interface DsIconProps {
   className?: string
 }
 
-const isDev = process.env.NODE_ENV !== 'production'
-
 export function DsIcon({ concept, size = 'sm', tone, label, className }: DsIconProps) {
+  const isDev = process.env.NODE_ENV !== 'production'
   const spec = DS_ICON_SIZES[size] ?? DS_ICON_SIZES.sm
   const style = { '--ds-icon-px': spec.px, '--ds-icon-stroke': spec.stroke } as CSSProperties
 

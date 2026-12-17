@@ -8,7 +8,7 @@ import type { SearchDoc as DsSearchDoc } from '@archwayai/cms-core/search'
 
 import { DS_SEARCH_COPY, type DsSearchCopy } from './search-copy.js'
 
-const LazySearchBody = lazy(() =>
+const LazySearchBody = /* @__PURE__ */ lazy(() =>
   import('./DsSearchDialogBody.js')
     .then((module) => ({ default: module.DsSearchDialogBody }))
     .catch(() => ({ default: SearchBodyFailure }))
