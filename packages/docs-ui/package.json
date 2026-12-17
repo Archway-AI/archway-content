@@ -1,6 +1,6 @@
 {
   "name": "@archwayai/docs-ui",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Scoped Apache-2.0 documentation, help center, changelog, and blog UI primitives with 8 built-in themes and custom theme contracts. Content and transports stay host-owned.",
   "keywords": [
     "archway",
@@ -50,6 +50,10 @@
     "./search": {
       "types": "./dist/search.d.ts",
       "import": "./dist/search.js"
+    },
+    "./search-provider": {
+      "types": "./dist/search-provider.d.ts",
+      "import": "./dist/search-provider.js"
     },
     "./search-body": {
       "types": "./dist/DsSearchDialogBody.d.ts",

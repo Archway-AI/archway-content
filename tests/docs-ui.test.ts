@@ -149,6 +149,7 @@ describe('@archwayai/docs-ui', () => {
       './theme-provider',
       './portal',
       './search',
+      './search-provider',
       './search-body',
       './navigation',
       './reading',
@@ -196,6 +197,35 @@ describe('@archwayai/docs-ui', () => {
 
     const footerJs = readFileSync(resolve(DIST_DIR, 'DsFooter.js'), 'utf8')
     assert.ok(footerJs.includes('prefetch'))
+
+    // Verify shell.js and search-provider.js have zero static module edges to DsSearchDialog or radix-ui
+    const checkNoStaticDialogOrRadix = (entryFile: string) => {
+      const visited = new Set<string>()
+      const queue = [entryFile]
+      while (queue.length > 0) {
+        const rel = queue.pop()!
+        if (visited.has(rel)) continue
+        visited.add(rel)
+        const src = readFileSync(resolve(DIST_DIR, rel), 'utf8')
+        assert.equal(
+          /\b(?:import|export)\b[^;\n]*from\s+["']radix-ui["']/.test(src),
+          false,
+          `${entryFile} statically reaches radix-ui via ${rel}`
+        )
+        assert.equal(
+          /\b(?:import|export)\b[^;\n]*from\s+["']\.\/DsSearchDialog\.js["']/.test(src),
+          false,
+          `${entryFile} statically reaches DsSearchDialog.js via ${rel}`
+        )
+        for (const match of src.matchAll(
+          /\b(?:import|export)\b[^;\n]*from\s+["'](\.\/[^"']+\.js)["']/g
+        )) {
+          queue.push(match[1].replace(/^\.\//, ''))
+        }
+      }
+    }
+    checkNoStaticDialogOrRadix('shell.js')
+    checkNoStaticDialogOrRadix('search-provider.js')
   })
 
   it('tree-shakes root and subpath bundles without leaking TanStack Table, eager Radix Dialog, or DsSearchDialog', async () => {

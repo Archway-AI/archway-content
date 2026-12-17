@@ -45,11 +45,12 @@ The root entry `@archwayai/docs-ui` re-exports all public components and is tree
 For explicit module boundaries without traversing the root barrel, import from a subpath:
 
 - `@archwayai/docs-ui`: full public surface (`DocsReadingLayout`, `DsShell`, `DsSiteShell`, `DsThemeScope`, `DsScopeRoot`, `DsSidebarNav`, `DsToc`, `DsSearchProvider`, `DsSearchDialog`, `DsDataTable`, `DsProductHome`, `DsIntentRouter`, `DsIcon`, and helpers)
-- `@archwayai/docs-ui/shell`: `DsSiteShell`, `DsShell`, `DsHeader`, `DsFooter`, `DsTabs`, `DsScopeRoot`, `DsMobileNav`
+- `@archwayai/docs-ui/shell`: `DsSiteShell`, `DsShell`, `DsHeader`, `DsFooter`, `DsTabs`, `DsScopeRoot`, `DsMobileNav`, `DsSearchProvider`, `DsSearchConfigProvider`, `DsSearchTrigger`, `prefetchDsSearchDialog`, `useDsSearch` (zero static Radix Dialog imports)
 - `@archwayai/docs-ui/theme`: `DS_THEMES`, `DS_THEME_MODES`, `DS_THEME_LABELS`, `DS_THEME_FONTS`, `defineDsTheme`, `assertDsThemeFonts` (pure JS, no React runtime)
 - `@archwayai/docs-ui/theme-provider`: `DsThemeProvider`, `useDsTheme`, `DsThemeScope`
 - `@archwayai/docs-ui/portal`: `DsPortalContainerContext`, `DsScopePortalContext`, `createDsPortalContainerStore`, `useDsPortalContainerStore`, `useDsPortalContainer`, `useDsScopePortalContainer`, `useDsPortalScope`, `DsScopeRoot`
-- `@archwayai/docs-ui/search`: `DsSearchProvider`, `DsSearchConfigProvider`, `DsSearchTrigger`, `DsSearchDialog`, `prefetchDsSearchDialog`, `useDsSearch`, `useSearchSignals`, `emitDsSearchSignal`
+- `@archwayai/docs-ui/search-provider`: `DsSearchProvider`, `DsSearchConfigProvider`, `DsSearchTrigger`, `prefetchDsSearchDialog`, `useDsSearch`, `useSearchSignals`, `emitDsSearchSignal` (zero static `DsSearchDialog` or Radix Dialog imports; preferred for Next.js Turbopack layouts)
+- `@archwayai/docs-ui/search`: full search surface including `DsSearchDialog`
 - `@archwayai/docs-ui/search-body`: lazy-loaded search modal body (`DsSearchDialogBody`, uses optional peer `@archwayai/cms-core/search`)
 - `@archwayai/docs-ui/navigation`: `DsSidebarNav`, `DsToc`, `DsBreadcrumb`, `DsTabs`, `DsMobileNav`
 - `@archwayai/docs-ui/reading`: `DocsReadingLayout`, `DsPageHeader`, `DsRelated`, `DsPager`, `DsFeedback`, `DsChangeList`, `DsCardGrid`, `DsIntentRouter`

@@ -1,5 +1,9 @@
 # Changelog
 
+## docs-ui 1.1.1 (2026-12-17)
+
+- **`@archwayai/docs-ui@1.1.1`**: Added `@archwayai/docs-ui/search-provider` (and re-exported `DsSearchProvider`, `DsSearchConfigProvider`, and `DsSearchTrigger` from `@archwayai/docs-ui/shell`) with zero static module edges to `DsSearchDialog` or `radix-ui` so Next.js 16 Turbopack layouts keep `DsSearchDialog` and Radix Dialog strictly on demand.
+
 ## docs-ui 1.1.0 (2026-12-17)
 
 - **`@archwayai/docs-ui@1.1.0`**: Added nine explicit subpath exports (`./shell`, `./theme-provider`, `./portal`, `./search`, `./navigation`, `./reading`, `./home`, `./data-table`, `./icons`), lazy-loaded `DsSearchDialog` and `DsMobileNavDrawer` on demand with modal focus-trap and `useDsPortalScope` portal preservation, made module evaluation pure for tree-shaking (`DsDataTable` lazy `getTableFeatures()`, split `DsButton` and `DsCollapsible`, removed unused `tailwind-merge` imports), and forwarded optional `prefetch` in `DsFooter`.
