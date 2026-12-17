@@ -1,5 +1,9 @@
 # Changelog
 
+## docs-ui 1.1.2 (2026-12-17)
+
+- **`@archwayai/docs-ui@1.1.2`**: Replaced `React.lazy` + `<Suspense>` inside `DsSearchDialog` with an external-store dynamic loader (`searchBodyLoader`) preloaded in parallel with `DsSearchDialog` from `DsSearchProvider`, eliminating React 19's ~300 ms fallback throttle on first search open while preserving zero static edges to `DsSearchDialog`, `DsSearchDialogBody`, `radix-ui`, or `@archwayai/cms-core/search`.
+
 ## 2026-12-17 OIDC Trusted Publishing Release
 
 - **`@archwayai/cms-core@1.1.1`**, **`@archwayai/mdx-blocks@1.0.1`**, and **`@archwayai/cms-mcp@1.0.2`**: Patch releases published via GitHub Actions OIDC Trusted Publishing with SLSA v1 provenance.
