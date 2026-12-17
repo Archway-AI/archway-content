@@ -1,6 +1,6 @@
 {
   "name": "@archwayai/cms-mcp",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "mcpName": "io.github.Archway-AI/cms-mcp",
   "description": "Agent-first, zero-third-party-dependency Model Context Protocol (MCP) JSON-RPC 2.0 stdio server and CLI for Archway Content (@archwayai/cms-core + @archwayai/mdx-blocks) with read-only inspection, lint/block tooling, and draft-only two-key Decision Card write gates.",
   "keywords": [

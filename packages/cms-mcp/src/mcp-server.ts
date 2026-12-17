@@ -5,7 +5,7 @@ import { createCmsTools, isToolResultFailure, type CmsToolContext, type CmsToolD
 import { CMS_COMPONENTS } from './vocabulary.ts'
 
 export const MCP_SERVER_NAME = '@archwayai/cms-mcp'
-export const MCP_SERVER_VERSION = '1.0.1'
+export const MCP_SERVER_VERSION = '1.0.2'
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-03-26', '2024-11-05'] as const
 const MAX_LINE_BYTES = 1024 * 1024
 
