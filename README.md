@@ -14,7 +14,7 @@ Open-source, **Apache-2.0** building blocks for Git-native MDX blogs, documentat
 | Package | Version | Description |
 | --- | --- | --- |
 | [`@archwayai/cms-core`](./packages/cms-core) | `1.1.1` | Design-free content core: pluggable content-type registry, Velite collection builder, draft-forcing GitHub/local writer, in-process publish gate, GEO/AEO + `/llms.txt` builders, headless docs navigation, pure static search, and optional runtime Blob projection. |
-| [`@archwayai/docs-ui`](./packages/docs-ui) | `1.1.1` | Scoped React 19 / Next.js 16 reading layouts, navigation, search primitives, `DsDataTable`, and 8 built-in WCAG-verified themes (`neutral`, `archway`, `mono`, `console`, `paper`, `ink`, `plat`, `press`) plus `defineDsTheme()` for custom brand themes. |
+| [`@archwayai/docs-ui`](./packages/docs-ui) | `1.2.0` | Scoped React 19 / Next.js 16 reading layouts, navigation, search primitives, `DsDataTable`, and 8 built-in WCAG-verified themes (`neutral`, `archway`, `mono`, `console`, `paper`, `ink`, `plat`, `press`) plus `defineDsTheme()` for custom brand themes. |
 | [`@archwayai/mdx-blocks`](./packages/mdx-blocks) | `1.0.1` | Lossless, UI-free MDX ↔ structured block (`VBlock[]`) bridge with byte-exact `rawMdx` preservation for custom JSX, GFM tables, and non-standard Markdown, plus `validateMdx()`. |
 | [`@archwayai/cms-mcp`](./packages/cms-mcp) | `1.0.2` | Zero-third-party-dependency MCP JSON-RPC 2.0 `stdio` server (`archway-cms-mcp`) and CLI (`archway-cms`) with read-only inspection, search, docs nav, `/llms.txt`, lint/block tools, and draft-only two-key Decision Card write gates. |
 
