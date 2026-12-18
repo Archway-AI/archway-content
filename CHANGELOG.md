@@ -1,5 +1,9 @@
 # Changelog
 
+## docs-ui 1.2.0 (2026-12-18)
+
+- **`@archwayai/docs-ui@1.2.0`**: Added optional `variant?: 'card' | 'hairline'` (`DsCardVariant`) to `DsCardGrid` with open `1px` architectural hairline grid CSS (`ds-layout.css`) and aligned dark-mode `[data-ds-theme='archway']` tokens (`themes/archway.css`, `ds-themes.css`) with Obsidian Carbon (`#09090b`, `#111114`, `#16161a`, `#24242b`, translucent `rgba(250, 250, 249, 0.12)` hairlines, `#70707a` strong edge, `#fafaf9` ink).
+
 ## docs-ui 1.1.2 (2026-12-17)
 
 - **`@archwayai/docs-ui@1.1.2`**: Replaced `React.lazy` + `<Suspense>` inside `DsSearchDialog` with an external-store dynamic loader (`searchBodyLoader`) preloaded in parallel with `DsSearchDialog` from `DsSearchProvider`, eliminating React 19's ~300 ms fallback throttle on first search open while preserving zero static edges to `DsSearchDialog`, `DsSearchDialogBody`, `radix-ui`, or `@archwayai/cms-core/search`.
