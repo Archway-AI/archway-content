@@ -34,13 +34,13 @@
 [data-ds-theme='archway'][data-ds-mode='dark'] {
   --ds-color-scheme: dark;
   --ds-background: #09090b;
-  --ds-surface: #18181b;
-  --ds-surface-strong: #202023;
-  --ds-hover: #27272a;
-  --ds-line: #3f3f46;
-  --ds-line-soft: rgba(250, 250, 250, 0.08);
-  --ds-line-strong: #71717a;
-  --ds-foreground: #fafafa;
+  --ds-surface: #111114;
+  --ds-surface-strong: #16161a;
+  --ds-hover: #24242b;
+  --ds-line: rgba(250, 250, 249, 0.12);
+  --ds-line-soft: rgba(250, 250, 249, 0.06);
+  --ds-line-strong: #70707a;
+  --ds-foreground: #fafaf9;
   --ds-muted: #d4d4d8;
   --ds-dim: #a1a1aa;
   --ds-accent: #5eead4;

@@ -53,7 +53,7 @@ For explicit module boundaries without traversing the root barrel, import from a
 - `@archwayai/docs-ui/search`: full search surface including `DsSearchDialog`
 - `@archwayai/docs-ui/search-body`: lazy-loaded search modal body (`DsSearchDialogBody`, uses optional peer `@archwayai/cms-core/search`)
 - `@archwayai/docs-ui/navigation`: `DsSidebarNav`, `DsToc`, `DsBreadcrumb`, `DsTabs`, `DsMobileNav`
-- `@archwayai/docs-ui/reading`: `DocsReadingLayout`, `DsPageHeader`, `DsRelated`, `DsPager`, `DsFeedback`, `DsChangeList`, `DsCardGrid`, `DsIntentRouter`
+- `@archwayai/docs-ui/reading`: `DocsReadingLayout`, `DsPageHeader`, `DsRelated`, `DsPager`, `DsFeedback`, `DsChangeList`, `DsCardGrid` (`variant="card" | "hairline"`), `DsIntentRouter`
 - `@archwayai/docs-ui/home`: `DsProductHome`, `DsHomeButton`, `DsHomeProofRow`, `DsHomeSection`
 - `@archwayai/docs-ui/data-table`: `DsDataTable`, `dsDataTableConfirmCopy`, `dsDataTablePageRange`
 - `@archwayai/docs-ui/data-table-model`: pure table reducer and model helpers (no React runtime)

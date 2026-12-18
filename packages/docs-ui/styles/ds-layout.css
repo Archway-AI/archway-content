@@ -843,6 +843,73 @@
   }
 }
 
+/* Unboxed 1px hairline variant: separates cells with open architectural
+   rules rather than filled rounded boxes, keeping odd item counts free
+   of dangling empty-cell fills. */
+.ds-cards[data-ds-card-variant='hairline'] {
+  gap: 0;
+  border-top: 1px solid var(--ds-line);
+}
+
+.ds-cards[data-ds-card-variant='hairline'] .ds-card {
+  border-bottom: 1px solid var(--ds-line);
+}
+
+.ds-cards[data-ds-card-variant='hairline'] .ds-card__link {
+  padding: var(--ds-space-6);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  transition:
+    background var(--ds-duration-fast, 150ms) ease,
+    color var(--ds-duration-fast, 150ms) ease;
+}
+
+.ds-cards[data-ds-card-variant='hairline'] .ds-card__link:hover {
+  background: color-mix(in oklab, var(--ds-foreground) 3%, transparent);
+}
+
+.ds-cards[data-ds-card-variant='hairline'] .ds-card__title {
+  transition: color var(--ds-duration-fast, 150ms) ease;
+}
+
+.ds-cards[data-ds-card-variant='hairline'] .ds-card__link:hover .ds-card__title {
+  color: var(--ds-accent);
+}
+
+.ds-cards[data-ds-card-variant='hairline'] .ds-card__link:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: -2px;
+}
+
+.ds-cards[data-ds-card-variant='hairline'][data-ds-card-layout='rows'] .ds-card__link {
+  padding-inline: var(--ds-space-3);
+}
+
+@media (min-width: 768px) {
+  .ds-cards[data-ds-card-variant='hairline'][data-ds-card-layout='grid'][data-ds-card-columns='2']
+    .ds-card:nth-child(2n) {
+    border-left: 1px solid var(--ds-line);
+  }
+  .ds-cards[data-ds-card-variant='hairline'][data-ds-card-layout='grid'][data-ds-card-columns='3']
+    .ds-card:not(:nth-child(3n + 1)) {
+    border-left: 1px solid var(--ds-line);
+  }
+}
+
+@media (max-width: 767px) {
+  .ds-cards[data-ds-card-variant='hairline'] .ds-card__link {
+    padding: var(--ds-space-4) var(--ds-space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-cards[data-ds-card-variant='hairline'] .ds-card__link,
+  .ds-cards[data-ds-card-variant='hairline'] .ds-card__title {
+    transition: none;
+  }
+}
+
 /* ── Sidebar navigation (02 §7) ────────────────────────────────────────── */
 
 .ds-nav__group + .ds-nav__group {
