@@ -11,16 +11,20 @@ export interface DsCardItem {
   icon?: DsIconConcept | (string & {}) | ReactNode
 }
 
+export type DsCardVariant = 'card' | 'hairline'
+
 export function DsCardGrid({
   items,
   layout = 'grid',
   columns = 2,
+  variant = 'card',
   iconSize = 'lg',
   className,
 }: {
   items: DsCardItem[]
   layout?: 'grid' | 'rows'
   columns?: 2 | 3
+  variant?: DsCardVariant
 
   iconSize?: 'md' | 'lg'
   className?: string
@@ -31,6 +35,7 @@ export function DsCardGrid({
       className={className ? `ds-cards ${className}` : 'ds-cards'}
       data-ds-card-layout={layout}
       data-ds-card-columns={layout === 'grid' ? columns : undefined}
+      data-ds-card-variant={variant === 'hairline' ? 'hairline' : undefined}
       data-ds-icons={hasIcons || undefined}
       data-ds-icon-size={hasIcons ? iconSize : undefined}
     >

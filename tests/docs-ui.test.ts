@@ -467,4 +467,109 @@ describe('@archwayai/docs-ui', () => {
       `expected lightweight home bundle, got ${homeSubpath.syncBytes} B`
     )
   })
+
+  it('supports DsCardGrid hairline variant with matching CSS and TypeScript exports', async () => {
+    const { DsCardGrid } = await import('../packages/docs-ui/dist/DsCardGrid.js')
+    const sample = [
+      { title: 'Connections', description: 'Event routing', href: '/docs/connections' },
+    ]
+
+    const cardEl = DsCardGrid({ items: sample, layout: 'grid', columns: 2 })
+    assert.equal(cardEl.props['data-ds-card-layout'], 'grid')
+    assert.equal(cardEl.props['data-ds-card-columns'], 2)
+    assert.equal(cardEl.props['data-ds-card-variant'], undefined)
+
+    const hairlineEl = DsCardGrid({
+      items: sample,
+      layout: 'grid',
+      columns: 3,
+      variant: 'hairline',
+    })
+    assert.equal(hairlineEl.props['data-ds-card-layout'], 'grid')
+    assert.equal(hairlineEl.props['data-ds-card-columns'], 3)
+    assert.equal(hairlineEl.props['data-ds-card-variant'], 'hairline')
+
+    const dts = readFileSync(resolve(DIST_DIR, 'DsCardGrid.d.ts'), 'utf8')
+    assert.match(dts, /export type DsCardVariant = 'card' \| 'hairline'/)
+    assert.match(dts, /variant\?: DsCardVariant/)
+
+    const layoutCss = readFileSync(resolve(DIST_DIR, 'ds-layout.css'), 'utf8')
+    assert.ok(layoutCss.includes(".ds-cards[data-ds-card-variant='hairline']"))
+    assert.ok(layoutCss.includes("data-ds-card-columns='2']"))
+    assert.ok(layoutCss.includes("data-ds-card-columns='3']"))
+  })
+
+  it('keeps themes/archway.css synchronized with ds-themes.css and aligned with Obsidian Carbon dark tokens', () => {
+    const archwayCss = readFileSync(resolve(DIST_DIR, 'themes/archway.css'), 'utf8')
+    const themesCss = readFileSync(resolve(DIST_DIR, 'ds-themes.css'), 'utf8')
+    assert.ok(
+      themesCss.includes(archwayCss.trim()),
+      'dist/ds-themes.css must contain a verbatim copy of dist/themes/archway.css'
+    )
+
+    const darkStart = archwayCss.indexOf("[data-ds-mode='dark'] [data-ds-theme='archway']")
+    assert.ok(darkStart >= 0, 'missing dark Archway theme block')
+    const darkBlock = archwayCss.slice(darkStart)
+
+    for (const expected of [
+      '--ds-background: #09090b;',
+      '--ds-surface: #111114;',
+      '--ds-surface-strong: #16161a;',
+      '--ds-hover: #24242b;',
+      '--ds-line: rgba(250, 250, 249, 0.12);',
+      '--ds-line-strong: #70707a;',
+      '--ds-foreground: #fafaf9;',
+    ]) {
+      assert.ok(darkBlock.includes(expected), `dark Archway theme missing ${expected}`)
+    }
+
+    for (const banned of ['#3f3f46', '#0c0a09', '#141210', '#1c1917', '#24211f', '#292524']) {
+      assert.equal(
+        darkBlock.toLowerCase().includes(banned),
+        false,
+        `dark Archway theme must not use banned color ${banned}`
+      )
+    }
+
+    function luminance(hex: string): number {
+      const value = parseInt(hex.slice(1), 16)
+      const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) => {
+        const srgb = channel / 255
+        return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    function contrastRatio(a: string, b: string): number {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+      return (hi + 0.05) / (lo + 0.05)
+    }
+
+    const tokenValue = (name: string): string => {
+      const match = darkBlock.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`))
+      assert.ok(match, `missing hex token ${name} in dark Archway theme`)
+      return match[1]!
+    }
+    const grounds = [
+      tokenValue('--ds-background'),
+      tokenValue('--ds-surface'),
+      tokenValue('--ds-surface-strong'),
+      tokenValue('--ds-hover'),
+    ]
+    const floors: Record<string, number> = {
+      '--ds-foreground': 7,
+      '--ds-muted': 4.5,
+      '--ds-dim': 3,
+      '--ds-accent': 4.5,
+      '--ds-line-strong': 3,
+    }
+    for (const ground of grounds) {
+      for (const [token, floor] of Object.entries(floors)) {
+        const ratio = contrastRatio(tokenValue(token), ground)
+        assert.ok(
+          ratio >= floor,
+          `dark Archway ${token} on ${ground} measured ${ratio.toFixed(2)}, below ${floor}`
+        )
+      }
+    }
+  })
 })
