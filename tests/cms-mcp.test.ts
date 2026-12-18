@@ -186,7 +186,7 @@ describe('@archwayai/cms-mcp', () => {
     try {
       const ctx = fx.makeCtx(false)
       const tools = createCmsTools()
-      assert.equal(tools.size, 11)
+      assert.equal(tools.size, 15)
 
       const run = async (name: string, args: Record<string, unknown>) => {
         const tool = tools.get(name)!
@@ -559,8 +559,8 @@ describe('@archwayai/cms-mcp', () => {
       assert.equal(replies[0].result.protocolVersion, '2025-03-26')
       assert.equal(replies[0].result.serverInfo.name, '@archwayai/cms-mcp')
       assert.deepEqual(replies[1], { jsonrpc: '2.0', id: 2, result: {} })
-      assert.equal(replies[2].result.tools.length, 11)
-      assert.equal(replies[3].result.resources.length, 2)
+      assert.equal(replies[2].result.tools.length, 15)
+      assert.equal(replies[3].result.resources.length, 3)
       assert.ok(JSON.parse(replies[4].result.contents[0].text).some((c: any) => c.name === 'Callout'))
       assert.equal(replies[5].result.structuredContent.contentTypes.length, 3)
       assert.equal(replies[6].error.code, -32600)

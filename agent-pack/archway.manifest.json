@@ -1,0 +1,41 @@
+{
+  "schema": "archway.agent-pack.v1",
+  "service": "archway-content",
+  "config_schema": "archway.content.config.v1",
+  "version": "1.0.2",
+  "no_symlinks": true,
+  "files": {
+    "AGENTS.md": {
+      "bytes": 2411,
+      "sha256": "d4747d9a5b251eece8fc4ff1c9bc4c101e94a5b57a45224b415c37ddfec18f86"
+    },
+    "content/config.example.json": {
+      "bytes": 4348,
+      "sha256": "4776643153912caebe706a0294aa0da9b3f47078e6c871e65af37b9f84b3e438"
+    },
+    "content/evals/config-pack-evals.json": {
+      "bytes": 6888,
+      "sha256": "f51f26b58350dd761d697f9192a8ea228b5906e2f5bfe12e7836386bbce9c1cf"
+    },
+    "content/overlays/staging.example.json": {
+      "bytes": 644,
+      "sha256": "ffe0235a5ad4f30fcb3435828969e95cb6e411d5e30cbecbe56cb9dcac6550e4"
+    },
+    "content/skills/manage-content-config/SKILL.md": {
+      "bytes": 2000,
+      "sha256": "5271016dc1b5488b84262cce51b157bcc82ac1aea253c81f5c6b0e2078254f7a"
+    },
+    "content/templates/release-note.mdx": {
+      "bytes": 843,
+      "sha256": "5369d55a62aae22058b6d285fb1331f5ef13886271272acea2d9fd236c5f9c6a"
+    },
+    "mcp.json": {
+      "bytes": 276,
+      "sha256": "0d00fd9d3787c26d168ac10ab0e0c016283356911b233b44ea80c3bbb5310977"
+    },
+    "permissions.json": {
+      "bytes": 741,
+      "sha256": "dc5f9b1f5853e70488d60391d0a575950a9ce772b8ce92579ed4e1d136af8964"
+    }
+  }
+}

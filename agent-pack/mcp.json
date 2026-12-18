@@ -1,0 +1,14 @@
+{
+  "schema": "archway.mcp-wiring.v1",
+  "mcpServers": {
+    "archway-content": {
+      "transport": "stdio",
+      "command": "archway-cms-mcp",
+      "args": [],
+      "env": {
+        "CMS_CONTENT_ROOT": "./content",
+        "CMS_MCP_ALLOW_WRITES": "0"
+      }
+    }
+  }
+}

@@ -1,0 +1,245 @@
+{
+  "schema": "archway.agent-pack-evals.v1",
+  "cases": [
+    {
+      "id": "valid-base-with-staging-overlay",
+      "kind": "config_validate",
+      "input": {
+        "schema": "archway.content.config.v1",
+        "schema_version": "1",
+        "resources": {
+          "content_types": [
+            {
+              "id": "posts",
+              "label": "Post",
+              "dir": "blog",
+              "routeBase": "/blog",
+              "base": "article",
+              "surfaces": { "sitemap": true, "llms": true, "rss": true, "nav": false }
+            }
+          ],
+          "site": {
+            "name": "Northwind Docs",
+            "base_url": "https://docs.northwind-example.test"
+          },
+          "theme": {
+            "preset": "archway",
+            "surface_mode": "light"
+          }
+        }
+      },
+      "overlay": {
+        "resources": {
+          "site": {
+            "base_url": "https://staging-docs.northwind-example.test"
+          },
+          "theme": {
+            "surface_mode": "dark"
+          }
+        }
+      },
+      "expectedValid": true
+    },
+    {
+      "id": "reject-raw-secret-in-provider-field",
+      "kind": "config_validate",
+      "input": {
+        "schema": "archway.content.config.v1",
+        "schema_version": "1",
+        "resources": {
+          "providers": {
+            "search": {
+              "enabled": true,
+              "engine": "algolia",
+              "endpoint_url": "https://user:synthetic-password@search.northwind-example.test"
+            }
+          }
+        }
+      },
+      "expectedValid": false,
+      "expectedCode": "RAW_SECRET_DETECTED"
+    },
+    {
+      "id": "reject-unknown-top-level-field",
+      "kind": "config_validate",
+      "input": {
+        "schema": "archway.content.config.v1",
+        "schema_version": "1",
+        "unexpected_outer_key": true,
+        "resources": {
+          "theme": {
+            "preset": "neutral"
+          }
+        }
+      },
+      "expectedValid": false,
+      "expectedCode": "UNKNOWN_KEY"
+    },
+    {
+      "id": "reject-ssrf-loopback-base-url",
+      "kind": "config_validate",
+      "input": {
+        "schema": "archway.content.config.v1",
+        "schema_version": "1",
+        "resources": {
+          "site": {
+            "name": "Northwind Docs",
+            "base_url": "https://127.0.0.1/docs"
+          }
+        }
+      },
+      "expectedValid": false,
+      "expectedCode": "UNSAFE_URL"
+    },
+    {
+      "id": "flag-high-risk-prune-diff",
+      "kind": "config_diff_risk",
+      "prune": true,
+      "before": {
+        "schema": "archway.content.config.v1",
+        "schema_version": "1",
+        "resources": {
+          "content_types": [
+            {
+              "id": "posts",
+              "label": "Post",
+              "dir": "blog",
+              "routeBase": "/blog",
+              "base": "article",
+              "surfaces": { "sitemap": true, "llms": true, "rss": true, "nav": false }
+            },
+            {
+              "id": "docs",
+              "label": "Doc",
+              "dir": "docs",
+              "routeBase": "/docs",
+              "base": "page",
+              "surfaces": { "sitemap": true, "llms": true, "rss": false, "nav": true }
+            }
+          ]
+        }
+      },
+      "after": {
+        "schema": "archway.content.config.v1",
+        "schema_version": "1",
+        "resources": {
+          "content_types": [
+            {
+              "id": "posts",
+              "label": "Post",
+              "dir": "blog",
+              "routeBase": "/blog",
+              "base": "article",
+              "surfaces": { "sitemap": true, "llms": true, "rss": true, "nav": false }
+            }
+          ]
+        }
+      },
+      "expectedRisk": "high",
+      "expectedHasChanges": true
+    },
+    {
+      "id": "allow-english-basic-guide-copy",
+      "kind": "config_validate",
+      "input": {
+        "schema": "archway.content.config.v1",
+        "schema_version": "1",
+        "resources": {
+          "site": {
+            "name": "Basic Guide Portal",
+            "description": "Basic Typography and Basic Guide documentation for editorial teams.",
+            "base_url": "https://docs.northwind-example.test"
+          },
+          "taxonomy": {
+            "categories": [
+              {
+                "slug": "basic-guides",
+                "name": "Basic Guide",
+                "description": "Basic Typography patterns and introductory walkthroughs."
+              }
+            ]
+          }
+        }
+      },
+      "expectedValid": true
+    },
+    {
+      "id": "reject-wildcard-permissions",
+      "kind": "permissions_audit",
+      "input": {
+        "permissions": {
+          "schema": "archway.permissions.v1",
+          "defaultPolicy": "deny",
+          "allow": ["*"],
+          "requireApproval": {
+            "cms_config_apply": true,
+            "cms_create_draft": true,
+            "cms_update_draft": true
+          },
+          "limits": {
+            "allowPruneWithoutExplicitFlag": false,
+            "forbidSelfApproval": true,
+            "requirePlanHashOnConfigApply": true
+          }
+        }
+      },
+      "expectedValid": false,
+      "expectedCode": "WILDCARD_ALLOW_FORBIDDEN"
+    },
+    {
+      "id": "reject-missing-approval-gate",
+      "kind": "permissions_audit",
+      "input": {
+        "permissions": {
+          "schema": "archway.permissions.v1",
+          "defaultPolicy": "deny",
+          "allow": ["cms_config_export", "cms_config_apply"],
+          "requireApproval": {},
+          "limits": {
+            "allowPruneWithoutExplicitFlag": false,
+            "forbidSelfApproval": true,
+            "requirePlanHashOnConfigApply": true
+          }
+        }
+      },
+      "expectedValid": false,
+      "expectedCode": "MISSING_APPROVAL_GATE"
+    },
+    {
+      "id": "reject-mcp-writes-enabled-by-default",
+      "kind": "permissions_audit",
+      "input": {
+        "permissions": {
+          "schema": "archway.permissions.v1",
+          "defaultPolicy": "deny",
+          "allow": ["cms_config_export", "cms_config_apply"],
+          "requireApproval": {
+            "cms_config_apply": true,
+            "cms_create_draft": true,
+            "cms_update_draft": true
+          },
+          "limits": {
+            "allowPruneWithoutExplicitFlag": false,
+            "forbidSelfApproval": true,
+            "requirePlanHashOnConfigApply": true
+          }
+        },
+        "mcp": {
+          "schema": "archway.mcp-wiring.v1",
+          "mcpServers": {
+            "archway-content": {
+              "transport": "stdio",
+              "command": "archway-cms-mcp",
+              "args": [],
+              "env": {
+                "CMS_MCP_ALLOW_WRITES": "1"
+              }
+            }
+          }
+        }
+      },
+      "expectedValid": false,
+      "expectedCode": "MCP_WRITES_ENABLED_BY_DEFAULT"
+    }
+  ]
+}

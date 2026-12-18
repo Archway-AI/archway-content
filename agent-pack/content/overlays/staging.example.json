@@ -1,0 +1,30 @@
+{
+  "schema": "archway.content.config.v1",
+  "schema_version": "1",
+  "resources": {
+    "site": {
+      "base_url": "https://staging-docs.northwind-example.test"
+    },
+    "theme": {
+      "surface_mode": "dark"
+    },
+    "taxonomy": {
+      "hubs": [
+        {
+          "slug": "staging-preview",
+          "title": "Staging Preview Hub",
+          "description": "Pre-release documentation hub enabled in staging.",
+          "collection": "docs",
+          "featured_slugs": [
+            "getting-started"
+          ]
+        }
+      ]
+    },
+    "providers": {
+      "github": {
+        "branch": "content-staging"
+      }
+    }
+  }
+}

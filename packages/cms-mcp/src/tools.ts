@@ -1,3 +1,5 @@
+import { lstatSync } from 'node:fs'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import {
   ContentApiError,
   createContentApiService,
@@ -57,9 +59,23 @@ import {
   validateVBlocks,
   type ValidationResult,
 } from './schema.ts'
+import {
+  CONTENT_CONFIG_CAPABILITIES,
+  ContentConfigError,
+  FORBIDDEN_OBJECT_KEYS,
+  applyRepoConfigV1,
+  diffContentConfigV1,
+  exportRepoConfigV1,
+  hasControlChar,
+  hasLoneSurrogate,
+  mergeContentConfigOverlay,
+  validateContentConfigV1,
+  type ContentConfigApplyReceipt,
+} from './config-v1.ts'
 
 export interface CmsToolContext {
   contentRoot: string
+  repoRoot?: string
   provider: 'local' | 'github'
   contentTypes: readonly ResolvedContentType[]
   allowWrites: boolean
@@ -95,6 +111,8 @@ export function isToolResultFailure(res: unknown): boolean {
     rec.status === 'not_found' ||
     rec.status === 'published_conflict' ||
     rec.status === 'validation_error' ||
+    rec.status === 'conflict' ||
+    rec.status === 'precondition_failed' ||
     rec.status === 'error'
   ) {
     return true
@@ -115,6 +133,160 @@ const DRAFT_WRITE: ToolAnnotations = {
   destructiveHint: false,
   idempotentHint: false,
   openWorldHint: false,
+}
+
+const CONFIG_WRITE: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: true,
+  openWorldHint: false,
+}
+
+const CONFIG_HOW_TO_APPROVE =
+  'Review the decision_card summary, risk, and plan_hash. Re-invoke with dry_run=false, confirm=true, matching expected_revision and plan_hash, and CMS_MCP_ALLOW_WRITES=1 enabled in the MCP server/CLI environment to apply this repository config.'
+
+const CONFIG_WRITES_DISABLED_MESSAGE =
+  'Config writes are disabled. Set CMS_MCP_ALLOW_WRITES=1 after human approval to execute this Decision Card.'
+
+function resolveTargetRepoRoot(ctx: CmsToolContext, explicitRoot?: string): string {
+  const defaultRoot = resolve(
+    ctx.repoRoot ??
+      (basename(ctx.contentRoot) === 'content' ? dirname(ctx.contentRoot) : ctx.contentRoot)
+  )
+  if (!explicitRoot || explicitRoot === '.') return defaultRoot
+  if (
+    explicitRoot.startsWith('/') ||
+    explicitRoot.includes('\\') ||
+    explicitRoot.includes('\0') ||
+    /^[A-Za-z]:/.test(explicitRoot) ||
+    hasControlChar(explicitRoot) ||
+    hasLoneSurrogate(explicitRoot)
+  ) {
+    throw new ContentConfigError(
+      'PATH_TRAVERSAL_FORBIDDEN',
+      `Tool argument root "${explicitRoot}" must be a clean relative subdirectory inside the configured repository root.`,
+      'root'
+    )
+  }
+  const segments = explicitRoot.split('/')
+  if (segments.some((s) => s === '' || s === '.' || s === '..' || FORBIDDEN_OBJECT_KEYS.has(s))) {
+    throw new ContentConfigError(
+      'PATH_TRAVERSAL_FORBIDDEN',
+      `Tool argument root "${explicitRoot}" must not contain ".", "..", empty, or forbidden segments.`,
+      'root'
+    )
+  }
+
+  // Verify defaultRoot itself is a real directory, then walk each segment via lstatSync.
+  let baseStat: ReturnType<typeof lstatSync>
+  try {
+    baseStat = lstatSync(defaultRoot)
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | undefined)?.code
+    throw new ContentConfigError(
+      code === 'ENOENT' ? 'FILE_NOT_FOUND' : 'PATH_TRAVERSAL_FORBIDDEN',
+      `Configured repository root is not accessible (${code ?? 'IO_ERROR'}).`,
+      'root'
+    )
+  }
+  if (baseStat.isSymbolicLink()) {
+    throw new ContentConfigError(
+      'SYMLINK_FORBIDDEN',
+      'Configured repository root must not be a symbolic link.',
+      'root'
+    )
+  }
+  if (!baseStat.isDirectory()) {
+    throw new ContentConfigError(
+      'UNSUPPORTED_FILE_TYPE',
+      'Configured repository root must be a directory.',
+      'root'
+    )
+  }
+
+  let cursor = defaultRoot
+  for (const seg of segments) {
+    cursor = join(cursor, seg)
+    let st: ReturnType<typeof lstatSync>
+    try {
+      st = lstatSync(cursor)
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | undefined)?.code
+      throw new ContentConfigError(
+        code === 'ENOENT' ? 'FILE_NOT_FOUND' : 'PATH_TRAVERSAL_FORBIDDEN',
+        `Target subdirectory "${explicitRoot}" is not accessible (${code ?? 'IO_ERROR'}).`,
+        'root'
+      )
+    }
+    if (st.isSymbolicLink()) {
+      throw new ContentConfigError(
+        'SYMLINK_FORBIDDEN',
+        `Symbolic link detected along root "${explicitRoot}" (symlinks are forbidden).`,
+        'root'
+      )
+    }
+    if (!st.isDirectory()) {
+      throw new ContentConfigError(
+        'UNSUPPORTED_FILE_TYPE',
+        `Target root "${explicitRoot}" must be a directory.`,
+        'root'
+      )
+    }
+  }
+
+  const resolvedTarget = resolve(defaultRoot, explicitRoot)
+  if (resolvedTarget !== defaultRoot && !resolvedTarget.startsWith(`${defaultRoot}${sep}`)) {
+    throw new ContentConfigError(
+      'PATH_TRAVERSAL_FORBIDDEN',
+      `Target root "${explicitRoot}" escapes the configured repository root.`,
+      'root'
+    )
+  }
+  return resolvedTarget
+}
+
+function buildConfigApplyDecisionCard(
+  receipt: ContentConfigApplyReceipt,
+  ctx: CmsToolContext,
+  targetRoot: string,
+  prune: boolean
+) {
+  const cardRisk =
+    receipt.risk.level === 'high'
+      ? 'high'
+      : receipt.risk.level === 'medium'
+        ? 'medium'
+        : 'low'
+  return buildDecisionCard({
+    action: 'cms_config_apply',
+    title: `Apply Archway Content Config v1 (${receipt.plan_hash.slice(0, 19)}…)`,
+    summary:
+      `Apply archway.content.config.v1 (create=${receipt.summary.create}, update=${receipt.summary.update}, delete=${receipt.summary.delete}, unchanged=${receipt.summary.unchanged}, risk=${receipt.risk.level}). ` +
+      'Updates local repository JSON files only; external host sync is never triggered implicitly.',
+    risk: cardRisk,
+    provider: ctx.provider,
+    content_root: targetRoot,
+    impact: {
+      plan_hash: receipt.plan_hash,
+      before_revision: receipt.before_revision,
+      after_revision: receipt.after_revision,
+      prune,
+      summary: receipt.summary,
+      risk: receipt.risk,
+      unmanaged: receipt.unmanaged,
+      external_host_sync: 'none',
+    },
+    preview: {
+      operations: receipt.operations,
+    },
+    payload: {
+      expected_revision: receipt.before_revision,
+      plan_hash: receipt.plan_hash,
+      prune,
+      dry_run: false,
+    },
+    how_to_approve: CONFIG_HOW_TO_APPROVE,
+  })
 }
 
 function readGitHubAppConfigFromSuppliedEnv(
@@ -1511,6 +1683,425 @@ export function createCmsTools(): Map<string, CmsToolDefinition<any>> {
             findings: lint.findings,
           },
         }
+      },
+    },
+
+    // 12. cms_config_export
+    {
+      name: 'cms_config_export',
+      description:
+        'Export effective repository-backed Archway Content configuration as canonical archway.content.config.v1 JSON with deterministic revision and content_sha256. Read-only. HTTP API and DB multi-tenant surfaces are N/A for this stateless Git-native toolkit.',
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          root: {
+            type: 'string',
+            description:
+              'Optional relative subdirectory path strictly contained within the configured repository root.',
+          },
+        },
+      },
+      annotations: READ_ONLY,
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments must be an object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(raw, new Set(['root']), issues)
+        const root = optString(raw, 'root', issues)
+        return issues.length ? { ok: false, issues } : { ok: true, data: { root } }
+      },
+      async execute(args: { root?: string }, ctx) {
+        const targetRoot = resolveTargetRepoRoot(ctx, args.root)
+        const exported = exportRepoConfigV1(targetRoot)
+        return {
+          ok: true,
+          schema: exported.schema,
+          schema_version: exported.schema_version,
+          revision: exported.revision,
+          content_sha256: exported.content_sha256,
+          config: exported.envelope,
+          sources: exported.sources,
+          capabilities: exported.capabilities,
+        }
+      },
+    },
+
+    // 13. cms_config_validate
+    {
+      name: 'cms_config_validate',
+      description:
+        'Validate an archway.content.config.v1 JSON document (and optional environment overlay) offline with zero side effects: checks strict schema, unknown keys, raw secret rejection, SSRF-safe public HTTPS URLs, and portable keys.',
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['config'],
+        properties: {
+          config: {
+            type: 'object',
+            description: 'Base archway.content.config.v1 JSON document.',
+          },
+          overlay: {
+            type: 'object',
+            description: 'Optional environment overlay object merged onto config.resources.',
+          },
+        },
+      },
+      annotations: READ_ONLY,
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments must be an object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(raw, new Set(['config', 'overlay']), issues)
+        if (!Object.hasOwn(raw, 'config') || !isPlainObject(raw.config)) {
+          issues.push('config: expected plain JSON object')
+        }
+        if (
+          Object.hasOwn(raw, 'overlay') &&
+          raw.overlay !== undefined &&
+          !isPlainObject(raw.overlay)
+        ) {
+          issues.push('overlay: expected plain JSON object when provided')
+        }
+        return issues.length
+          ? { ok: false, issues }
+          : {
+              ok: true,
+              data: {
+                config: raw.config,
+                overlay: Object.hasOwn(raw, 'overlay') ? raw.overlay : undefined,
+              },
+            }
+      },
+      async execute(args: { config: unknown; overlay?: unknown }) {
+        let candidate: unknown = args.config
+        if (args.overlay !== undefined) {
+          const baseCheck = validateContentConfigV1(args.config)
+          if (!baseCheck.ok) {
+            return {
+              ok: false,
+              valid: false,
+              issues: baseCheck.issues,
+              warnings: baseCheck.warnings,
+              capabilities: CONTENT_CONFIG_CAPABILITIES,
+            }
+          }
+          try {
+            candidate = mergeContentConfigOverlay(args.config, args.overlay)
+          } catch (err) {
+            const code = err instanceof ContentConfigError ? err.code : 'INVALID_CONFIG'
+            const path = err instanceof ContentConfigError ? (err.path ?? '$') : '$'
+            const message = err instanceof Error ? err.message : 'Overlay merge failed.'
+            return {
+              ok: false,
+              valid: false,
+              issues: [{ code, path, message }],
+              warnings: [],
+              capabilities: CONTENT_CONFIG_CAPABILITIES,
+            }
+          }
+        }
+        const checked = validateContentConfigV1(candidate, {
+          verifyDeclaredHash: args.overlay === undefined,
+        })
+        if (!checked.ok || !checked.envelope) {
+          return {
+            ok: false,
+            valid: false,
+            issues: checked.issues,
+            warnings: checked.warnings,
+            capabilities: CONTENT_CONFIG_CAPABILITIES,
+          }
+        }
+        return {
+          ok: true,
+          valid: true,
+          schema: checked.envelope.schema,
+          schema_version: checked.envelope.schema_version,
+          revision: checked.revision,
+          content_sha256: checked.content_sha256,
+          normalized_config: checked.envelope,
+          issues: [],
+          warnings: checked.warnings,
+          capabilities: CONTENT_CONFIG_CAPABILITIES,
+        }
+      },
+    },
+
+    // 14. cms_config_diff
+    {
+      name: 'cms_config_diff',
+      description:
+        'Compute a deterministic diff plan, risk assessment, unmanaged list, and plan_hash comparing current repository config against a desired archway.content.config.v1 document (with optional overlay and prune flag). Read-only.',
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['config'],
+        properties: {
+          config: { type: 'object', description: 'Desired archway.content.config.v1 document.' },
+          overlay: { type: 'object', description: 'Optional environment overlay object.' },
+          prune: {
+            type: 'boolean',
+            default: false,
+            description: 'Include delete operations for unmanaged items (default: false).',
+          },
+          root: {
+            type: 'string',
+            description:
+              'Optional relative subdirectory path strictly contained within the configured repository root.',
+          },
+        },
+      },
+      annotations: READ_ONLY,
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments must be an object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(raw, new Set(['config', 'overlay', 'prune', 'root']), issues)
+        if (!Object.hasOwn(raw, 'config') || !isPlainObject(raw.config)) {
+          issues.push('config: expected plain JSON object')
+        }
+        if (
+          Object.hasOwn(raw, 'overlay') &&
+          raw.overlay !== undefined &&
+          !isPlainObject(raw.overlay)
+        ) {
+          issues.push('overlay: expected plain JSON object when provided')
+        }
+        const prune = optBoolean(raw, 'prune', issues)
+        const root = optString(raw, 'root', issues)
+        return issues.length
+          ? { ok: false, issues }
+          : {
+              ok: true,
+              data: {
+                config: raw.config,
+                overlay: Object.hasOwn(raw, 'overlay') ? raw.overlay : undefined,
+                prune: prune ?? false,
+                root,
+              },
+            }
+      },
+      async execute(
+        args: { config: unknown; overlay?: unknown; prune: boolean; root?: string },
+        ctx
+      ) {
+        const targetRoot = resolveTargetRepoRoot(ctx, args.root)
+        let candidate: unknown = args.config
+        if (args.overlay !== undefined) {
+          const baseCheck = validateContentConfigV1(args.config)
+          if (!baseCheck.ok) {
+            return {
+              ok: false,
+              valid: false,
+              issues: baseCheck.issues,
+              capabilities: CONTENT_CONFIG_CAPABILITIES,
+            }
+          }
+          try {
+            candidate = mergeContentConfigOverlay(args.config, args.overlay)
+          } catch (err) {
+            const code = err instanceof ContentConfigError ? err.code : 'INVALID_CONFIG'
+            const path = err instanceof ContentConfigError ? (err.path ?? '$') : '$'
+            const message = err instanceof Error ? err.message : 'Overlay merge failed.'
+            return {
+              ok: false,
+              valid: false,
+              issues: [{ code, path, message }],
+              capabilities: CONTENT_CONFIG_CAPABILITIES,
+            }
+          }
+        }
+        const desiredCheck = validateContentConfigV1(candidate, {
+          verifyDeclaredHash: args.overlay === undefined,
+        })
+        if (!desiredCheck.ok || !desiredCheck.envelope) {
+          return {
+            ok: false,
+            valid: false,
+            issues: desiredCheck.issues,
+            capabilities: CONTENT_CONFIG_CAPABILITIES,
+          }
+        }
+        const current = exportRepoConfigV1(targetRoot)
+        const plan = diffContentConfigV1(current.envelope, desiredCheck.envelope, {
+          prune: args.prune,
+        })
+        return {
+          ok: true,
+          ...plan,
+          capabilities: CONTENT_CONFIG_CAPABILITIES,
+        }
+      },
+    },
+
+    // 15. cms_config_apply
+    {
+      name: 'cms_config_apply',
+      description:
+        'Apply declarative archway.content.config.v1 changes to repository config files atomically. Defaults to dry_run: true and prune: false with a structured Decision Card. Live apply requires dry_run: false, confirm: true, CMS_MCP_ALLOW_WRITES=1, expected_revision, and matching plan_hash. Never mutates external hosts.',
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['config'],
+        properties: {
+          config: { type: 'object', description: 'Desired archway.content.config.v1 document.' },
+          overlay: { type: 'object', description: 'Optional environment overlay object.' },
+          dry_run: {
+            type: 'boolean',
+            default: true,
+            description: 'Preview only without modifying repository files (default: true).',
+          },
+          prune: {
+            type: 'boolean',
+            default: false,
+            description: 'Delete unmanaged items in managed lists (default: false).',
+          },
+          confirm: {
+            type: 'boolean',
+            default: false,
+            description: 'Human approval confirmation for live apply (also requires CMS_MCP_ALLOW_WRITES=1).',
+          },
+          expected_revision: {
+            type: 'string',
+            description: 'Expected current repository revision token (cfg_<16-hex>). Required on live apply.',
+          },
+          plan_hash: {
+            type: 'string',
+            description: 'Reviewed diff plan_hash (sha256:<64-hex>). Required on live apply.',
+          },
+          idempotency_key: {
+            type: 'string',
+            description: 'Optional client idempotency key for durable replay vs conflict checks.',
+          },
+          root: {
+            type: 'string',
+            description:
+              'Optional relative subdirectory path strictly contained within the configured repository root.',
+          },
+        },
+      },
+      annotations: CONFIG_WRITE,
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments must be an object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(
+          raw,
+          new Set([
+            'config',
+            'overlay',
+            'dry_run',
+            'prune',
+            'confirm',
+            'expected_revision',
+            'plan_hash',
+            'idempotency_key',
+            'root',
+          ]),
+          issues
+        )
+        if (!Object.hasOwn(raw, 'config') || !isPlainObject(raw.config)) {
+          issues.push('config: expected plain JSON object')
+        }
+        if (
+          Object.hasOwn(raw, 'overlay') &&
+          raw.overlay !== undefined &&
+          !isPlainObject(raw.overlay)
+        ) {
+          issues.push('overlay: expected plain JSON object when provided')
+        }
+        const dry_run = optBoolean(raw, 'dry_run', issues)
+        const prune = optBoolean(raw, 'prune', issues)
+        const confirm = optBoolean(raw, 'confirm', issues)
+        // Allow empty strings here so applyRepoConfigV1 raises typed INVALID_PRECONDITION fail-closed.
+        const expected_revision = optString(raw, 'expected_revision', issues, { allowEmpty: true })
+        const plan_hash = optString(raw, 'plan_hash', issues, { allowEmpty: true })
+        const idempotency_key = optString(raw, 'idempotency_key', issues, { allowEmpty: true })
+        const root = optString(raw, 'root', issues)
+        return issues.length
+          ? { ok: false, issues }
+          : {
+              ok: true,
+              data: {
+                config: raw.config,
+                overlay: Object.hasOwn(raw, 'overlay') ? raw.overlay : undefined,
+                dry_run: dry_run ?? true,
+                prune: prune ?? false,
+                confirm: confirm ?? false,
+                expected_revision,
+                plan_hash,
+                idempotency_key,
+                root,
+              },
+            }
+      },
+      async execute(
+        args: {
+          config: unknown
+          overlay?: unknown
+          dry_run: boolean
+          prune: boolean
+          confirm: boolean
+          expected_revision?: string
+          plan_hash?: string
+          idempotency_key?: string
+          root?: string
+        },
+        ctx
+      ) {
+        const targetRoot = resolveTargetRepoRoot(ctx, args.root)
+
+        // When live apply is authorized (dry_run=false, confirm=true, CMS_MCP_ALLOW_WRITES=1),
+        // run live apply directly so live preconditions (expected_revision + plan_hash) are
+        // strictly enforced BEFORE consulting the durable idempotency ledger.
+        if (args.dry_run === false && args.confirm === true && ctx.allowWrites) {
+          const receipt = applyRepoConfigV1(targetRoot, args.config, {
+            overlay: args.overlay,
+            dryRun: false,
+            prune: args.prune,
+            expectedRevision: args.expected_revision,
+            planHash: args.plan_hash,
+            idempotencyKey: args.idempotency_key,
+            actorId: 'archway-cms-mcp',
+            now: ctx.now,
+          })
+          const card = buildConfigApplyDecisionCard(receipt, ctx, targetRoot, args.prune)
+          return {
+            status: receipt.idempotent_replay ? 'idempotent_replay' : 'applied',
+            ...receipt,
+            decision_card: card,
+          }
+        }
+
+        // Dry-run or gated proposal preview (zero disk writes).
+        const preview = applyRepoConfigV1(targetRoot, args.config, {
+          overlay: args.overlay,
+          dryRun: true,
+          prune: args.prune,
+          expectedRevision: args.expected_revision,
+          planHash: args.plan_hash,
+          idempotencyKey: args.idempotency_key,
+          actorId: 'archway-cms-mcp',
+          now: ctx.now,
+        })
+
+        // Exact durable replay on dry_run: true returns immediately with zero mutation.
+        if (args.dry_run !== false && preview.idempotent_replay) {
+          return {
+            status: 'idempotent_replay',
+            ...preview,
+          }
+        }
+
+        const card = buildConfigApplyDecisionCard(preview, ctx, targetRoot, args.prune)
+
+        if (args.dry_run !== false) {
+          return {
+            status: 'dry_run',
+            ...preview,
+            decision_card: card,
+          }
+        }
+
+        const gated = gateWrite(args.confirm, ctx.allowWrites, card, CONFIG_WRITES_DISABLED_MESSAGE)
+        return gated ?? { status: 'proposal_required', decision_card: card }
       },
     },
   ]
