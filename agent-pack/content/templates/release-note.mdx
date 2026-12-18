@@ -1,0 +1,22 @@
+---
+title: "Northwind Docs 2.4 Release Notes"
+description: "Declarative repository config, deterministic /llms.txt indexing, and stricter draft validation for Northwind Docs."
+date: "2026-12-18"
+author: "Northwind Editorial Team"
+category: "product"
+tags:
+  - release-notes
+  - config-as-code
+  - docs
+draft: true
+---
+
+# Northwind Docs 2.4 Release Notes
+
+This release adopts canonical `archway.content.config.v1` declarations for content types, taxonomy, site surfaces, and theme tokens.
+
+## Highlights
+
+- **Declarative content types and taxonomy:** Manage `posts`, `pages`, and `docs` alongside categories, tags, and hubs in versioned JSON.
+- **Zero-drift verification:** Run `archway-cms config drift` in CI before merging pull requests.
+- **Human-gated writes:** All agent proposals default to dry-run Decision Cards and draft-only writes.

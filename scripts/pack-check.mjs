@@ -250,7 +250,7 @@ assert.equal(blocks.some((b) => b.kind === 'rawMdx' && b.text === '<CustomBox a=
 assert.equal(blocksToMdx(parseMdxToBlocks(blocksToMdx(blocks))), blocksToMdx(blocks))
 
 const tools = createCmsTools()
-assert.equal(tools.size, 11)
+assert.equal(tools.size, 15)
 const ctx = buildContextFromEnv({})
 const server = new CmsMcpServer({ ctx })
 const initReply = await server.handleMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })

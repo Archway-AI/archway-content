@@ -1,0 +1,32 @@
+{
+  "schema": "archway.permissions.v1",
+  "service": "archway-content",
+  "defaultPolicy": "deny",
+  "allow": [
+    "cms_list_types",
+    "cms_list_documents",
+    "cms_get_document",
+    "cms_search",
+    "cms_build_docs_nav",
+    "cms_build_llms_txt",
+    "cms_lint_draft",
+    "cms_parse_mdx_blocks",
+    "cms_serialize_mdx_blocks",
+    "cms_create_draft",
+    "cms_update_draft",
+    "cms_config_export",
+    "cms_config_validate",
+    "cms_config_diff",
+    "cms_config_apply"
+  ],
+  "requireApproval": {
+    "cms_config_apply": true,
+    "cms_create_draft": true,
+    "cms_update_draft": true
+  },
+  "limits": {
+    "allowPruneWithoutExplicitFlag": false,
+    "forbidSelfApproval": true,
+    "requirePlanHashOnConfigApply": true
+  }
+}
