@@ -6,8 +6,8 @@
   "no_symlinks": true,
   "files": {
     "AGENTS.md": {
-      "bytes": 2411,
-      "sha256": "d4747d9a5b251eece8fc4ff1c9bc4c101e94a5b57a45224b415c37ddfec18f86"
+      "bytes": 2401,
+      "sha256": "6ece306ef2b8f39c9201fceb3a7d09135dd8c5e7593a0e3067b1df972fd9d878"
     },
     "content/config.example.json": {
       "bytes": 4348,

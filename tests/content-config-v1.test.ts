@@ -109,9 +109,8 @@ describe('archway.content.config.v1 — Estate Config-as-Code & Agent Pack', () 
     assert.equal(permRes.ok, true, `permissions audit failed: ${JSON.stringify(permRes.findings)}`)
     assert.equal(permRes.checked_tools, 15)
 
-    // Explicitly documents HTTP API / DB multi-tenant surfaces as N/A
     const guideText = readFileSync(resolve(PACK_DIR, ['AGENTS', 'md'].join('.')), 'utf8')
-    assert.match(guideText, /N\/A — stateless Git-native toolkit/)
+    assert.match(guideText, /N\/A \(stateless Git-native toolkit\)/)
   })
 
   it('proves the SAME fixture across JSON+overlay, archway-cms CLI, and archway-cms-mcp stdio MCP (round-trip, partial edit, drift, rollback)', async () => {
