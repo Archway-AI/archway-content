@@ -44,7 +44,7 @@ The root entry `@archwayai/docs-ui` re-exports all public components and is tree
 
 For explicit module boundaries without traversing the root barrel, import from a subpath:
 
-- `@archwayai/docs-ui`: full public surface (`DocsReadingLayout`, `DsShell`, `DsSiteShell`, `DsThemeScope`, `DsScopeRoot`, `DsSidebarNav`, `DsToc`, `DsSearchProvider`, `DsSearchDialog`, `DsDataTable`, `DsProductHome`, `DsIntentRouter`, `DsIcon`, and helpers)
+- `@archwayai/docs-ui`: full public surface (`DocsReadingLayout`, `DsShell`, `DsSiteShell`, `DsThemeScope`, `DsScopeRoot`, `DsSidebarNav`, `DsToc`, `DsSearchProvider`, `DsSearchDialog`, `DsDataTable`, `DsProductHome`, `DsIntentRouter`, the help center blocks, `DsIcon`, and helpers)
 - `@archwayai/docs-ui/shell`: `DsSiteShell`, `DsShell`, `DsHeader`, `DsFooter`, `DsTabs`, `DsScopeRoot`, `DsMobileNav`, `DsSearchProvider`, `DsSearchConfigProvider`, `DsSearchTrigger`, `prefetchDsSearchDialog`, `useDsSearch` (zero static Radix Dialog imports)
 - `@archwayai/docs-ui/theme`: `DS_THEMES`, `DS_THEME_MODES`, `DS_THEME_LABELS`, `DS_THEME_FONTS`, `defineDsTheme`, `assertDsThemeFonts` (pure JS, no React runtime)
 - `@archwayai/docs-ui/theme-provider`: `DsThemeProvider`, `useDsTheme`, `DsThemeScope`
@@ -55,6 +55,7 @@ For explicit module boundaries without traversing the root barrel, import from a
 - `@archwayai/docs-ui/navigation`: `DsSidebarNav`, `DsToc`, `DsBreadcrumb`, `DsTabs`, `DsMobileNav`
 - `@archwayai/docs-ui/reading`: `DocsReadingLayout`, `DsPageHeader`, `DsRelated`, `DsPager`, `DsFeedback`, `DsChangeList`, `DsCardGrid` (`variant="card" | "hairline"`), `DsIntentRouter`
 - `@archwayai/docs-ui/home`: `DsProductHome`, `DsHomeButton`, `DsHomeProofRow`, `DsHomeSection`
+- `@archwayai/docs-ui/help`: white-label help center blocks `HelpHero`, `HelpSearchField` (inside `DsSearchProvider`), `HelpIntentRow`, `HelpCategoryGrid`, `HelpSection`, `HelpSupport` (`href` link and/or `onEscalate` callback, e.g. to open an in-app messenger); styled by `ds-help.css` in `styles.css`
 - `@archwayai/docs-ui/data-table`: `DsDataTable`, `dsDataTableConfirmCopy`, `dsDataTablePageRange`
 - `@archwayai/docs-ui/data-table-model`: pure table reducer and model helpers (no React runtime)
 - `@archwayai/docs-ui/icons`: `DsIcon`, `DsIconTile`, `DsIconGallery`, `DsIconScale`, `DS_ICON_REGISTRY`, `DS_ICON_CONCEPTS`, `DS_ICON_SIZES`, `DS_ICON_GROUPS`, `DsBrandMark`

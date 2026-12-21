@@ -83,6 +83,10 @@
       "types": "./dist/icon-exports.d.ts",
       "import": "./dist/icon-exports.js"
     },
+    "./help": {
+      "types": "./dist/help.d.ts",
+      "import": "./dist/help.js"
+    },
     "./brand": {
       "types": "./dist/brand.d.ts",
       "import": "./dist/brand.js"
