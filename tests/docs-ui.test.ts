@@ -158,6 +158,7 @@ describe('@archwayai/docs-ui', () => {
       './data-table',
       './data-table-model',
       './icons',
+      './help',
       './brand',
     ]
 

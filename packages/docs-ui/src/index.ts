@@ -39,3 +39,4 @@ export type {
   DsDataTableFacetOption,
   DsDataTableQuery,
 } from './dsDataTableModel.js'
+export * from './help.js'

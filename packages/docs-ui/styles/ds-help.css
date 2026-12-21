@@ -4,7 +4,7 @@
    by scoped token override.
    outer element captures the page's foreground and background, the band
    republishes them swapped, and everything inside reads --ds-* as normal.
-   Nothing here knows which of the six themes is running.
+   Nothing here knows which theme is running.
    ────────────────────────────────────────────────────────────────────────── */
 
 /* ── Hero band ──────────────────────────────────────────────────────────── */
@@ -75,7 +75,8 @@
   gap: var(--ds-space-3);
   margin: 0 0 var(--ds-space-12);
 }
-.ds-help-hero__band .ds-eyebrow {
+.ds-help-hero__band .ds-eyebrow,
+.ds-help-hero__band .ds-help-eyebrow {
   color: var(--ds-muted);
   margin: 0;
   white-space: nowrap;
@@ -232,10 +233,47 @@
 .ds-help-section__head h2 {
   margin: 0;
 }
-.ds-help-section__head .ds-dek {
+.ds-help-section__head .ds-dek,
+.ds-help-section__head .ds-help-dek {
   margin: var(--ds-space-2) 0 0;
   font-size: var(--ds-body-size);
   line-height: var(--ds-body-lh);
+}
+
+/* Self-contained type roles for the help components, so they render the same
+   without host-defined .ds-eyebrow / .ds-dek / .ds-meta classes. */
+.ds-help-eyebrow {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-eyebrow-size);
+  line-height: var(--ds-eyebrow-lh);
+  letter-spacing: var(--ds-eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--ds-muted);
+}
+.ds-help-section__head .ds-help-eyebrow {
+  margin: 0 0 var(--ds-space-2);
+}
+.ds-help-dek {
+  color: var(--ds-muted);
+}
+.ds-help-section__title {
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-h2-size);
+  line-height: var(--ds-h2-lh);
+  letter-spacing: var(--ds-h2-tracking);
+  font-weight: var(--ds-display-weight);
+  color: var(--ds-foreground);
+}
+h3.ds-help-section__title {
+  font-size: var(--ds-h3-size);
+  line-height: var(--ds-h3-lh);
+  letter-spacing: var(--ds-h3-tracking);
+}
+.ds-help-meta {
+  font-size: var(--ds-meta-size);
+  line-height: var(--ds-meta-lh);
+  letter-spacing: var(--ds-meta-tracking);
+  color: var(--ds-muted);
 }
 
 /* Their single full-width intent row, with a chevron. */
@@ -369,6 +407,12 @@
   border-radius: var(--ds-radius-sm);
   font-weight: 600;
   text-decoration: none;
+}
+button.ds-help-button--action {
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 .ds-help-button:hover {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ds-cta-label) 28%, transparent);
