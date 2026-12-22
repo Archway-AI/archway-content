@@ -1,5 +1,9 @@
 # Changelog
 
+## docs-ui 1.3.0 (2026-12-22)
+
+- **`@archwayai/docs-ui@1.3.0`**: Added the `@archwayai/docs-ui/help` subpath (`HelpHero`, `HelpSearchField`, `HelpIntentRow`, `HelpCategoryGrid`, `HelpSection`, `HelpSupport` with `href` and `onEscalate`, and `ds-help.css` styles) for white-label multi-tenant Help Center portals with zero hardcoded brand styling.
+
 ## docs-ui 1.2.0 (2026-12-18)
 
 - **`@archwayai/docs-ui@1.2.0`**: Added optional `variant?: 'card' | 'hairline'` (`DsCardVariant`) to `DsCardGrid` with open `1px` architectural hairline grid CSS (`ds-layout.css`) and aligned dark-mode `[data-ds-theme='archway']` tokens (`themes/archway.css`, `ds-themes.css`) with Obsidian Carbon (`#09090b`, `#111114`, `#16161a`, `#24242b`, translucent `rgba(250, 250, 249, 0.12)` hairlines, `#70707a` strong edge, `#fafaf9` ink).
