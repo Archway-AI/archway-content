@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Runs the archway.kb.v1 PostgreSQL 18 conformance and benchmark suite against
+# an ephemeral cluster. The cluster listens only on a unix socket in $ROOT
+# (port 55432 names the socket) and is stopped and deleted on any exit.
+set -euo pipefail
+
+PGBIN=${PGBIN:-/usr/lib/postgresql/18/bin}
+ROOT=/tmp/pg18-kb-0b
+PORT=55432
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
+stop_cluster() {
+  if [[ -f "$ROOT/data/postmaster.pid" ]]; then
+    "$PGBIN/pg_ctl" -D "$ROOT/data" -m fast -w stop >/dev/null 2>&1 || true
+  fi
+  rm -rf "$ROOT"
+}
+trap stop_cluster EXIT INT TERM
+
+stop_cluster
+mkdir -p "$ROOT"
+chmod 700 "$ROOT"
+"$PGBIN/initdb" -D "$ROOT/data" -U postgres -A trust --no-sync -E UTF8 --locale=C.UTF-8 >"$ROOT/initdb.log"
+"$PGBIN/pg_ctl" -D "$ROOT/data" -l "$ROOT/server.log" -w \
+  -o "-p $PORT -k $ROOT -c listen_addresses='' -c fsync=off -c max_connections=40" start >/dev/null
+"$PGBIN/psql" -X -q -h "$ROOT" -p "$PORT" -U postgres -d postgres -Atc 'SELECT version()'
+
+export KB_PGHOST=$ROOT KB_PGPORT=$PORT KB_PGBIN=$PGBIN
+cd "$REPO"
+node --test --test-concurrency=1 "$@" tests/kb-pg/*.test.ts

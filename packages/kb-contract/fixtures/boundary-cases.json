@@ -1,0 +1,35 @@
+{
+  "uris": [
+    { "uri": "pod://archway/law/policies/refunds.md", "valid": true },
+    { "uri": "pod://client-acme/evidence/tickets/2026/t-100.md", "valid": true },
+    { "uri": "pod://personal-sam/law/notes/todo.md", "valid": true },
+    { "uri": "pod://archway/law/a", "valid": true },
+    { "uri": "pod://Archway/law/policies/refunds.md", "valid": false },
+    { "uri": "pod://archway/rules/policies/refunds.md", "valid": false },
+    { "uri": "pod://archway/law/../secrets.md", "valid": false },
+    { "uri": "pod://archway/law/./x.md", "valid": false },
+    { "uri": "pod://archway/law//x.md", "valid": false },
+    { "uri": "pod://archway/law/", "valid": false },
+    { "uri": "pod://archway/law/.env", "valid": false },
+    { "uri": "pod://vendor-x/law/a.md", "valid": false },
+    { "uri": "pod://client-/law/a.md", "valid": false },
+    { "uri": "pod://client-acme-/law/a.md", "valid": false },
+    { "uri": "pod://archway/law/x.md?y=1", "valid": false },
+    { "uri": "https://archway/law/x.md", "valid": false },
+    { "uri": " pod://archway/law/x.md", "valid": false }
+  ],
+  "links": [
+    { "src": "pod://archway/law/a.md", "dst": "pod://archway/evidence/b.md", "allowed": true },
+    { "src": "pod://archway/law/a.md", "dst": "pod://client-acme/law/b.md", "allowed": true },
+    { "src": "pod://client-acme/law/a.md", "dst": "pod://client-acme/evidence/b.md", "allowed": true },
+    { "src": "pod://personal-sam/law/a.md", "dst": "pod://personal-sam/law/b.md", "allowed": true },
+    { "src": "pod://client-acme/law/a.md", "dst": "pod://archway/law/b.md", "allowed": false },
+    { "src": "pod://client-acme/law/a.md", "dst": "pod://personal-sam/law/b.md", "allowed": false },
+    { "src": "pod://client-acme/law/a.md", "dst": "pod://client-globex/law/b.md", "allowed": false },
+    { "src": "pod://archway/law/a.md", "dst": "pod://personal-sam/law/b.md", "allowed": false },
+    { "src": "pod://personal-sam/law/a.md", "dst": "pod://archway/law/b.md", "allowed": false },
+    { "src": "pod://personal-sam/law/a.md", "dst": "pod://client-acme/law/b.md", "allowed": false },
+    { "src": "pod://archway/law/a.md", "dst": "pod://archway/law/../b.md", "allowed": false },
+    { "src": "pod://vendor-x/law/a.md", "dst": "pod://vendor-x/law/b.md", "allowed": false }
+  ]
+}

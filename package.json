@@ -12,9 +12,10 @@
   },
   "scripts": {
     "build": "pnpm --filter @archwayai/cms-core build && pnpm --filter @archwayai/docs-ui build && pnpm --filter @archwayai/mdx-blocks build && pnpm --filter @archwayai/cms-mcp build",
-    "typecheck": "pnpm --filter @archwayai/cms-core type-check && pnpm --filter @archwayai/docs-ui type-check && pnpm --filter @archwayai/mdx-blocks type-check && pnpm --filter @archwayai/cms-mcp type-check",
+    "typecheck": "pnpm --filter @archwayai/cms-core type-check && pnpm --filter @archwayai/docs-ui type-check && pnpm --filter @archwayai/mdx-blocks type-check && pnpm --filter @archwayai/cms-mcp type-check && pnpm --filter @archwayai/kb-contract type-check",
     "lint": "eslint packages scripts tests --max-warnings=0",
     "test": "node --test --experimental-strip-types tests/*.test.ts",
+    "test:kb:pg": "bash scripts/kb-pg18-suite.sh",
     "pack:check": "node scripts/pack-check.mjs",
     "pack:verify": "node packages/cms-mcp/dist/cli-main.js pack verify agent-pack",
     "verify": "pnpm build && pnpm typecheck && pnpm lint && pnpm test && pnpm pack:check && pnpm pack:verify"
