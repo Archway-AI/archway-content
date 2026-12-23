@@ -13,6 +13,7 @@ The `archway.kb.v1` contract. One source for every service that reads or writes 
 | `sql/0001_kb_core.sql` | PostgreSQL 18 core schema: 8 tables, `FORCE ROW LEVEL SECURITY`, `uuidv7()`, `tsvector`, `pg_trgm`. |
 | `sql/0002_kb_optional_halfvec.sql` | Optional `halfvec(1024)` + HNSW on law chunks. Does nothing without pgvector. |
 | `sql/setup-kb-app-role.sql` | `kb_app`: a `NOSUPERUSER NOBYPASSRLS` runtime role with least privilege. |
+| `sql/sqlite_kb_core.sql` | SQLite mirror with FTS5 (porter and trigram). `sqlite_kb_optional_vec0.sql` adds sqlite-vec. |
 | `fixtures/boundary-cases.json` | URI and link verdicts every implementation must reproduce. |
 
 ## Pod boundary
