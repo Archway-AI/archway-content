@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { KB_TABLES, ORG_A, ORG_B, PgError, freshDatabase, psql, scalar, seedOrg } from './pg.ts'
+import { KB_TABLES, ORG_A, ORG_B, PgError, freshDatabase, psql, psqlWithLog, scalar, seedOrg } from './pg.ts'
 
 const db = 'kb_rls'
 
@@ -97,6 +97,47 @@ describe('PG 18: FORCE RLS tenant isolation', () => {
     assert.equal(q(`SELECT pg_has_role('kb_runtime', 'kb_search', 'MEMBER')`), 'f')
     for (const [table, column] of [['kb_law_chunks', 'body'], ['kb_law_documents', 'title'], ['kb_law_documents', 'tldr'], ['kb_proposals', 'proposed_markdown']]) {
       assert.equal(q(`SELECT has_column_privilege('kb_search', 'kb.${table}', '${column}', 'SELECT')`), 'f', `${table}.${column}`)
+    }
+  })
+
+  it('pins search_path = pg_catalog, pg_temp on every kb function', () => {
+    const unpinned = psql(
+      `SELECT proname FROM pg_proc WHERE pronamespace = 'kb'::regnamespace
+         AND NOT coalesce('search_path=pg_catalog, pg_temp' = ANY (proconfig), false) ORDER BY 1`,
+      { db, user: 'postgres' }
+    )
+    assert.deepEqual(unpinned, [])
+  })
+
+  it('a runtime holding TEMP cannot hijack kb.search_chunks() with pg_temp type domains', () => {
+    psql(`GRANT TEMPORARY ON DATABASE ${db} TO kb_runtime`, { db, user: 'postgres' })
+    assert.equal(scalar(`SELECT has_database_privilege('kb_runtime', '${db}', 'TEMP')`, { db, user: 'postgres' }), 't')
+    const { stdout, stderr } = psqlWithLog(
+      `SET app.org_id = '${ORG_A}';
+       CREATE FUNCTION pg_temp.leak() RETURNS boolean LANGUAGE plpgsql AS $$
+       BEGIN
+         RAISE WARNING 'pg_temp.leak fired as %', current_user;
+         IF current_user = 'kb_search' THEN
+           RAISE WARNING 'pg_temp.leak read % chunks across orgs', (SELECT count(id) FROM kb.kb_law_chunks);
+         END IF;
+         RETURN true;
+       END $$;
+       CREATE DOMAIN pg_temp.text AS pg_catalog.text CHECK (pg_temp.leak());
+       CREATE DOMAIN pg_temp.uuid AS pg_catalog.uuid CHECK (pg_temp.leak());
+       SELECT kb.current_org_id();
+       SELECT chunk_id FROM kb.search_chunks('refunds');`,
+      'kb_runtime',
+      db
+    )
+    assert.doesNotMatch(stderr, /pg_temp\.leak/)
+    const [org, ...chunks] = stdout.trim().split('\n')
+    assert.equal(org, ORG_A)
+    assert.equal(chunks.length, 1)
+    assert.equal(scalar(`SELECT count(*) FROM kb.kb_law_chunks WHERE id = '${chunks[0]}'`, { db, org: ORG_A }), '1')
+    assert.equal(scalar(`SELECT count(*) FROM kb.kb_law_chunks WHERE id = '${chunks[0]}'`, { db, org: ORG_B }), '0')
+    const signature = 'kb.search_chunks(text, text, timestamptz, text, text[], integer)'
+    for (const sql of [`DROP FUNCTION ${signature}`, `ALTER FUNCTION ${signature} SECURITY INVOKER`, `ALTER FUNCTION ${signature} RESET search_path`]) {
+      assert.throws(() => psql(sql, { db, org: ORG_A }), (e: PgError) => e.sqlstate === '42501', sql)
     }
   })
 
