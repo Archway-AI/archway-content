@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Runs the archway.kb.v1 PostgreSQL 18 conformance and benchmark suite against
-# an ephemeral cluster. The cluster listens only on a unix socket in $ROOT
-# (port 55432 names the socket) and is stopped and deleted on any exit.
+# an ephemeral cluster. The cluster listens only on a unix socket in a fresh
+# mktemp directory, named by a free port the kernel picks, and is stopped and
+# deleted on any exit, so concurrent runs never share a socket or data dir.
 # /tmp may be a small shared tmpfs, so WAL is kept tiny: 1 MB segments,
 # minimal WAL, frequent checkpoints. Durability settings are off because the
 # cluster is thrown away; the benchmark only times reads.
 set -euo pipefail
 
 PGBIN=${PGBIN:-/usr/lib/postgresql/18/bin}
-ROOT=/tmp/pg18-kb-0b
-PORT=55432
+ROOT=$(mktemp -d "${TMPDIR:-/tmp}/pg18-kb.XXXXXX")
+PORT=$(node -e "const s = require('node:net').createServer().listen(0, '127.0.0.1', () => { console.log(s.address().port); s.close() })")
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
 stop_cluster() {
@@ -23,8 +24,6 @@ stop_cluster() {
 }
 trap stop_cluster EXIT INT TERM
 
-stop_cluster
-mkdir -p "$ROOT"
 chmod 700 "$ROOT"
 "$PGBIN/initdb" -D "$ROOT/data" -U postgres -A trust --no-sync --wal-segsize=1 -E UTF8 --locale=C.UTF-8 >"$ROOT/initdb.log"
 "$PGBIN/pg_ctl" -D "$ROOT/data" -l "$ROOT/server.log" -w \

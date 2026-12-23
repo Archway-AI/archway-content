@@ -44,4 +44,4 @@ pnpm test                                        # unit tests, including JSON an
 pnpm test:kb:pg                                  # PostgreSQL 18 conformance and benchmark suite
 ```
 
-`pnpm test:kb:pg` starts a throwaway cluster that listens only on a unix socket under `/tmp/pg18-kb-0b`, and deletes it on exit.
+`pnpm test:kb:pg` starts a throwaway cluster that listens only on a unix socket in a fresh `mktemp -d` directory on a free port, and deletes it on exit, so concurrent runs never collide.
