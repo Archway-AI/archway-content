@@ -139,16 +139,21 @@ export const isodate = () =>
     .refine(isParseableDate, 'Invalid date string')
     .transform((value) => (isParseableDate(value) ? new Date(value).toISOString() : value))
 
-// The pinned stable id (content-id.ts): required, never derived. The format is
-// checked here; the `<type>:` prefix needs the descriptor, so the transforms
-// (and validateBaseFrontmatter, given `typeName`) check it via
-// `contentIdProblem`. Uniqueness is a corpus-wide check in `prepare`.
+// The pinned stable id (content-id.ts): required by default, never derived.
+// Consumers migrating legacy corpora that predate pinned ids can pass
+// `requireContentId: false` to accept omitted `contentId` while still enforcing
+// format and `<type>:` prefix whenever one IS present. The format is checked
+// here; the `<type>:` prefix needs the descriptor, so the transforms (and
+// validateBaseFrontmatter, given `typeName`) check it via `contentIdProblem`.
+// Uniqueness is a corpus-wide check in `prepare`.
 const contentIdSchema = s
   .string({
     required_error: 'contentId is required: pin one in frontmatter (pnpm content:pin-ids adds it)',
   })
   .max(CONTENT_ID_MAX)
   .regex(CONTENT_ID_RE, CONTENT_ID_GUIDANCE)
+
+const optionalContentIdSchema = contentIdSchema.optional()
 
 /** The `<type>:` prefix rule, reported as an issue against the file. */
 function checkContentIdPrefix(data, ctx, typeName) {
@@ -251,9 +256,15 @@ function refineArticleBase(data, ctx) {
 // Article base fields (posts and any article-base custom type).
 // Returns the EXACT same field declarations as the original inline schema.
 function articleBaseFields(options) {
-  const { categorySchema, titleMaxLength, extraPostFields, authorSlugs } = options
+  const {
+    categorySchema,
+    titleMaxLength,
+    extraPostFields,
+    authorSlugs,
+    requireContentId = true,
+  } = options
   return {
-    contentId: contentIdSchema,
+    contentId: requireContentId ? contentIdSchema : optionalContentIdSchema,
     title: s.string().max(titleMaxLength),
     description: s.string().max(DESCRIPTION_MAX_BY_BASE.article),
     date: isodate(),
@@ -300,9 +311,9 @@ function articleBaseFields(options) {
 // types are no longer only "pages": the content-type registry puts docs and
 // knowledgebase articles on this base and exposes them on agent surfaces.
 function pageBaseFields(options) {
-  const { titleMaxLength, extraPageFields } = options
+  const { titleMaxLength, extraPageFields, requireContentId = true } = options
   return {
-    contentId: contentIdSchema,
+    contentId: requireContentId ? contentIdSchema : optionalContentIdSchema,
     title: s.string().max(titleMaxLength),
     description: s.string().max(DESCRIPTION_MAX_BY_BASE.page),
     // Page-base types carry no publish date; this is the editor's "last
@@ -358,7 +369,7 @@ const META_DEPENDENT_FIELDS = new Set(['slug', 'body', 'metadata', 'excerpt', 't
  *
  * @param {'article'|'page'|object} base  descriptor.base
  * @param {Record<string, unknown>} raw   parsed frontmatter, BEFORE coercion
- * @param {{ categorySlugs?: string[], titleMaxLength?: number }} [options]
+ * @param {{ categorySlugs?: string[], authorSlugs?: string[], typeName?: string, titleMaxLength?: number, requireContentId?: boolean }} [options]
  * @returns {{ path: string, message: string }[]} empty when the schema accepts, or
  *   when no registered type owns the path; a `(base)` refusal for a raw
  *   field-map base, which this function cannot validate and must not wave through
@@ -369,11 +380,12 @@ export function validateBaseFrontmatter(base, raw, options = {}) {
   const titleMaxLength = options.titleMaxLength ?? DEFAULT_TITLE_MAX
   const authorSlugs = options.authorSlugs
   const typeName = options.typeName
+  const requireContentId = options.requireContentId ?? true
 
   let fields
   if (base === 'article')
-    fields = articleBaseFields({ categorySchema, titleMaxLength, authorSlugs })
-  else if (base === 'page') fields = pageBaseFields({ titleMaxLength })
+    fields = articleBaseFields({ categorySchema, titleMaxLength, authorSlugs, requireContentId })
+  else if (base === 'page') fields = pageBaseFields({ titleMaxLength, requireContentId })
   else if (isRawFieldMapBase(base)) {
     // The builder below DOES validate a raw base with `s.object(fields)`, so
     // `velite --strict` enforces it while this returned [] -- the leak
@@ -517,6 +529,9 @@ function buildOneCollection(descriptor, options) {
 //   titleMaxLength   - max title length for posts and pages (default 100).
 //     Consumers migrating existing corpora (e.g. Ghost imports) may carry titles
 //     longer than the default; raise this to validate them without forking the schema.
+//   requireContentId - require a pinned `contentId` in article/page frontmatter (default true).
+//     Set to `false` for legacy corpora migrating onto cms-core without pinning ids yet;
+//     a present `contentId` is still validated for format and `<type>:` prefix.
 export function buildContentCollections(options = {}) {
   const contentTypes = validateContentTypes(options.contentTypes ?? BUILTIN_CONTENT_TYPES)
   const categorySlugs = options.categorySlugs ?? categoryData.map((category) => category.slug)
@@ -526,6 +541,7 @@ export function buildContentCollections(options = {}) {
   const extraPostFields = options.extraPostFields ?? {}
   const extraPageFields = options.extraPageFields ?? {}
   const titleMaxLength = options.titleMaxLength ?? DEFAULT_TITLE_MAX
+  const requireContentId = options.requireContentId ?? true
 
   const authorSlugs = options.authorSlugs
 
@@ -535,6 +551,7 @@ export function buildContentCollections(options = {}) {
     extraPageFields,
     titleMaxLength,
     authorSlugs,
+    requireContentId,
   }
 
   /** @type {Record<string, { name: string; pattern: string; schema: unknown }>} */
