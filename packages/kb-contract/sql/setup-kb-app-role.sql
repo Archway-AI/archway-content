@@ -39,3 +39,10 @@ GRANT SELECT (id, org_id, document_id, breadcrumb, tsv) ON kb.kb_law_chunks TO k
 ALTER FUNCTION kb.search_chunks(text, text, timestamptz, text, text[], integer) OWNER TO kb_search;
 REVOKE ALL ON FUNCTION kb.search_chunks(text, text, timestamptz, text, text[], integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION kb.search_chunks(text, text, timestamptz, text, text[], integer) TO kb_app;
+
+-- Defense in depth: the kb runtime needs no temporary objects. Every kb
+-- function already pins search_path = pg_catalog, pg_temp, so pg_temp objects
+-- cannot shadow its types. In a database dedicated to kb, also remove TEMP:
+--   REVOKE TEMPORARY ON DATABASE <kb database> FROM PUBLIC;
+-- Revoking from kb_app alone does nothing while PUBLIC holds TEMP. This script
+-- does not revoke it because the database may be shared with other services.

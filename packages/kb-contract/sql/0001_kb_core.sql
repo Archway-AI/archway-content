@@ -1,6 +1,8 @@
 -- archway.kb.v1 core schema. Stock PostgreSQL 18 only: uuidv7(), tsvector,
 -- pg_trgm (contrib) and FORCE ROW LEVEL SECURITY. No third-party extension.
 -- Regex literals are copied verbatim from src/patterns.ts; tests keep them equal.
+-- Every function pins search_path = pg_catalog, pg_temp. Naming pg_temp last
+-- stops a caller's temporary types and tables from shadowing pg_catalog names.
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public;
@@ -10,13 +12,13 @@ REVOKE ALL ON SCHEMA kb FROM PUBLIC;
 -- Tenant of the current transaction. Unset, blank or malformed app.org_id
 -- yields NULL, and NULL matches no row: fail closed.
 CREATE FUNCTION kb.current_org_id() RETURNS uuid
-LANGUAGE sql STABLE PARALLEL SAFE SET search_path = pg_catalog AS $$
-  SELECT CASE WHEN s ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s::uuid END
+LANGUAGE sql STABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT CASE WHEN s ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s::pg_catalog.uuid END
   FROM (SELECT NULLIF(btrim(current_setting('app.org_id', true)), '') AS s) AS setting
 $$;
 
 CREATE FUNCTION kb.pod_kind(slug text) RETURNS text
-LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog AS $$
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
   SELECT CASE WHEN slug = 'archway' THEN 'archway'
               WHEN slug LIKE 'client-%' THEN 'client'
               WHEN slug LIKE 'personal-%' THEN 'personal' END
@@ -25,7 +27,7 @@ $$;
 -- Same allowlist as checkPodLink(): same pod, or archway -> client. Never NULL,
 -- because a CHECK passes on NULL.
 CREATE FUNCTION kb.pod_link_allowed(src text, dst text) RETURNS boolean
-LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog AS $$
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
   SELECT COALESCE(
     length(src) <= 600 AND length(dst) <= 600
     AND (s[1] = d[1] OR (kb.pod_kind(s[1]) = 'archway' AND kb.pod_kind(d[1]) = 'client')),
@@ -35,13 +37,13 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog AS $$
 $$;
 
 CREATE FUNCTION kb.pod_uris_valid(uris text[]) RETURNS boolean
-LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog AS $$
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
   SELECT COALESCE(bool_and(kb.pod_link_allowed(u, u)), true) FROM unnest(uris) AS u
 $$;
 
 -- Same verdict as ingestViolation(): 'raw_secret', 'personal_path' or NULL.
 CREATE FUNCTION kb.ingest_violation(body text) RETURNS text
-LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog AS $$
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
   SELECT CASE
     WHEN body ~ '-----BEGIN ([A-Z]+ )*PRIVATE KEY-----'
       OR body ~ '(^|[^A-Za-z0-9_])(gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,})'
@@ -154,7 +156,7 @@ CREATE INDEX kb_edges_dst ON kb.kb_edges (org_id, dst_uri);
 -- src_uri is derived from the source document, never trusted from the writer,
 -- so a client document cannot pose as archway to cross the boundary.
 CREATE FUNCTION kb.edges_derive_src_uri() RETURNS trigger
-LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   NEW.src_uri := (
     SELECT 'pod://' || p.slug || '/' || d.lane || '/' || d.path
@@ -238,7 +240,7 @@ CREATE TABLE kb.kb_hydrations (
 CREATE FUNCTION kb.search_chunks(query text, intent text DEFAULT 'law', as_of timestamptz DEFAULT now(),
   max_clearance text DEFAULT 'general', scopes text[] DEFAULT ARRAY['company'], max_results integer DEFAULT 10)
 RETURNS TABLE (chunk_id uuid, document_id uuid, bm25_rank bigint, trigram_rank bigint, rrf numeric)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog SET pg_trgm.word_similarity_threshold = 0.4
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET pg_trgm.word_similarity_threshold = 0.4
 -- A generic plan cannot see the query text and falls back to sequential scans.
 SET plan_cache_mode = force_custom_plan AS $$
   WITH org AS (SELECT kb.current_org_id() AS id),
@@ -259,7 +261,7 @@ SET plan_cache_mode = force_custom_plan AS $$
     FROM kb.kb_law_chunks c, org
     WHERE c.org_id = org.id AND query OPERATOR(public.<%) c.breadcrumb AND c.document_id IN (SELECT id FROM visible)
     ORDER BY r LIMIT 50)
-  SELECT id, min(document_id::text)::uuid, min(r) FILTER (WHERE arm = 'bm25'), min(r) FILTER (WHERE arm = 'trigram'),
+  SELECT id, min(document_id::pg_catalog.text)::pg_catalog.uuid, min(r) FILTER (WHERE arm = 'bm25'), min(r) FILTER (WHERE arm = 'trigram'),
          round(sum(1.0 / (60 + r)), 6) AS rrf
   FROM (SELECT 'bm25' AS arm, * FROM bm25 UNION ALL SELECT 'trigram', * FROM trigram) AS ranked
   GROUP BY id ORDER BY rrf DESC, id LIMIT least(max_results, 50)

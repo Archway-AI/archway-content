@@ -93,7 +93,7 @@ describe('PG 18: FORCE RLS tenant isolation', () => {
     const q = (sql: string) => scalar(sql, { db, user: 'postgres' })
     assert.equal(q(`SELECT rolsuper::text || rolbypassrls::text || rolcanlogin::text FROM pg_roles WHERE rolname = 'kb_search'`), 'falsetruefalse')
     assert.equal(q(`SELECT pg_get_userbyid(proowner) || ' ' || prosecdef FROM pg_proc WHERE proname = 'search_chunks'`), 'kb_search true')
-    assert.equal(q(`SELECT array_to_string(proconfig, ',') FROM pg_proc WHERE proname = 'search_chunks'`), 'search_path=pg_catalog,pg_trgm.word_similarity_threshold=0.4,plan_cache_mode=force_custom_plan')
+    assert.equal(q(`SELECT array_to_string(proconfig, ',') FROM pg_proc WHERE proname = 'search_chunks'`), 'search_path=pg_catalog, pg_temp,pg_trgm.word_similarity_threshold=0.4,plan_cache_mode=force_custom_plan')
     assert.equal(q(`SELECT pg_has_role('kb_runtime', 'kb_search', 'MEMBER')`), 'f')
     for (const [table, column] of [['kb_law_chunks', 'body'], ['kb_law_documents', 'title'], ['kb_law_documents', 'tldr'], ['kb_proposals', 'proposed_markdown']]) {
       assert.equal(q(`SELECT has_column_privilege('kb_search', 'kb.${table}', '${column}', 'SELECT')`), 'f', `${table}.${column}`)
