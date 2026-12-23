@@ -3,7 +3,7 @@
 -- Regex literals are copied verbatim from src/patterns.ts; tests keep them equal.
 BEGIN;
 
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public;
 CREATE SCHEMA kb;
 REVOKE ALL ON SCHEMA kb FROM PUBLIC;
 
@@ -133,7 +133,9 @@ CREATE TABLE kb.kb_law_chunks (
   CHECK (kb.ingest_violation(breadcrumb || E'\n' || body) IS NULL)
 );
 CREATE INDEX kb_law_chunks_tsv ON kb.kb_law_chunks USING gin (tsv);
-CREATE INDEX kb_law_chunks_trgm ON kb.kb_law_chunks USING gin (body gin_trgm_ops);
+-- Lexical ranking runs on tsv; fuzzy (typo-tolerant) matching runs on the
+-- short breadcrumb, where trigram similarity stays cheap.
+CREATE INDEX kb_law_chunks_trgm ON kb.kb_law_chunks USING gin (breadcrumb public.gin_trgm_ops);
 
 CREATE TABLE kb.kb_edges (
   id              uuid PRIMARY KEY DEFAULT uuidv7() CHECK (uuid_extract_version(id) = 7),
@@ -225,6 +227,43 @@ CREATE TABLE kb.kb_hydrations (
   chunk_ids    uuid[] NOT NULL DEFAULT '{}' CHECK (cardinality(chunk_ids) <= 500),
   created_at   timestamptz NOT NULL DEFAULT now()
 );
+
+-- Canonical hybrid retrieval: ts_rank_cd over tsv and trigram over breadcrumb,
+-- fused by reciprocal rank (k = 60). Under RLS the planner cannot use GIN
+-- indexes for the non-LEAKPROOF @@ and <% operators, so this runs as SECURITY
+-- DEFINER under kb_search (setup-kb-app-role.sql): BYPASSRLS, NOLOGIN, and
+-- column grants that exclude every text body. Tenancy is enforced here by the
+-- same kb.current_org_id(); unset app.org_id returns nothing. It returns ids
+-- and ranks only; callers read text through RLS.
+CREATE FUNCTION kb.search_chunks(query text, intent text DEFAULT 'law', as_of timestamptz DEFAULT now(),
+  max_clearance text DEFAULT 'general', scopes text[] DEFAULT ARRAY['company'], max_results integer DEFAULT 10)
+RETURNS TABLE (chunk_id uuid, document_id uuid, bm25_rank bigint, trigram_rank bigint, rrf numeric)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog SET pg_trgm.word_similarity_threshold = 0.4
+-- A generic plan cannot see the query text and falls back to sequential scans.
+SET plan_cache_mode = force_custom_plan AS $$
+  WITH org AS (SELECT kb.current_org_id() AS id),
+  visible AS (
+    SELECT d.id FROM kb.kb_law_documents d, org
+    WHERE d.org_id = org.id AND d.lifecycle = 'active' AND (intent = 'both' OR d.lane = intent)
+      AND array_position(ARRAY['general', 'confidential', 'restricted'], d.clearance)
+          <= array_position(ARRAY['general', 'confidential', 'restricted'], max_clearance)
+      AND d.scope = ANY (scopes)
+      AND (d.valid_from IS NULL OR d.valid_from <= as_of) AND (d.valid_until IS NULL OR d.valid_until > as_of)),
+  bm25 AS (
+    SELECT c.id, c.document_id, row_number() OVER (ORDER BY ts_rank_cd(c.tsv, websearch_to_tsquery('english', query)) DESC, c.id) AS r
+    FROM kb.kb_law_chunks c, org
+    WHERE c.org_id = org.id AND c.tsv @@ websearch_to_tsquery('english', query) AND c.document_id IN (SELECT id FROM visible)
+    ORDER BY r LIMIT 50),
+  trigram AS (
+    SELECT c.id, c.document_id, row_number() OVER (ORDER BY public.word_similarity(query, c.breadcrumb) DESC, c.id) AS r
+    FROM kb.kb_law_chunks c, org
+    WHERE c.org_id = org.id AND query OPERATOR(public.<%) c.breadcrumb AND c.document_id IN (SELECT id FROM visible)
+    ORDER BY r LIMIT 50)
+  SELECT id, min(document_id::text)::uuid, min(r) FILTER (WHERE arm = 'bm25'), min(r) FILTER (WHERE arm = 'trigram'),
+         round(sum(1.0 / (60 + r)), 6) AS rrf
+  FROM (SELECT 'bm25' AS arm, * FROM bm25 UNION ALL SELECT 'trigram', * FROM trigram) AS ranked
+  GROUP BY id ORDER BY rrf DESC, id LIMIT least(max_results, 50)
+$$;
 
 -- Every tenant table: RLS on, forced for the owner too, one policy keyed on
 -- app.org_id for reads and writes, and nothing granted to PUBLIC.

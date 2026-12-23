@@ -69,6 +69,37 @@ describe('PG 18: FORCE RLS tenant isolation', () => {
     })
   }
 
+  it('kb.search_chunks() returns only the caller org and fails closed on unset org or bad filters', () => {
+    const search = (org: string | null, args = `'law', now(), 'general', ARRAY['company']`) =>
+      psql(`SELECT chunk_id FROM kb.search_chunks('refunds allowed', ${args}, 10)`, { db, org })
+    const [a] = search(ORG_A)
+    const [b] = search(ORG_B)
+    assert.ok(a && b && a[0] !== b[0])
+    assert.equal(scalar(`SELECT count(*) FROM kb.kb_law_chunks WHERE id = '${a[0]}'`, { db, org: ORG_A }), '1')
+    assert.equal(scalar(`SELECT count(*) FROM kb.kb_law_chunks WHERE id = '${a[0]}'`, { db, org: ORG_B }), '0')
+    assert.deepEqual(search(null), [])
+    assert.deepEqual(search('not-a-uuid'), [])
+    for (const args of [
+      `'law', now(), 'top-secret', ARRAY['company']`,
+      `'law', now(), 'general', NULL`,
+      `'law', now(), 'general', ARRAY['team:other']`,
+      `'rumor', now(), 'general', ARRAY['company']`,
+    ]) {
+      assert.deepEqual(search(ORG_A, args), [], args)
+    }
+  })
+
+  it('runs kb.search_chunks() as a body-blind NOLOGIN definer that the runtime cannot become', () => {
+    const q = (sql: string) => scalar(sql, { db, user: 'postgres' })
+    assert.equal(q(`SELECT rolsuper::text || rolbypassrls::text || rolcanlogin::text FROM pg_roles WHERE rolname = 'kb_search'`), 'falsetruefalse')
+    assert.equal(q(`SELECT pg_get_userbyid(proowner) || ' ' || prosecdef FROM pg_proc WHERE proname = 'search_chunks'`), 'kb_search true')
+    assert.equal(q(`SELECT array_to_string(proconfig, ',') FROM pg_proc WHERE proname = 'search_chunks'`), 'search_path=pg_catalog,pg_trgm.word_similarity_threshold=0.4,plan_cache_mode=force_custom_plan')
+    assert.equal(q(`SELECT pg_has_role('kb_runtime', 'kb_search', 'MEMBER')`), 'f')
+    for (const [table, column] of [['kb_law_chunks', 'body'], ['kb_law_documents', 'title'], ['kb_law_documents', 'tldr'], ['kb_proposals', 'proposed_markdown']]) {
+      assert.equal(q(`SELECT has_column_privilege('kb_search', 'kb.${table}', '${column}', 'SELECT')`), 'f', `${table}.${column}`)
+    }
+  })
+
   it('rejects writes into another org and cannot touch its rows', () => {
     assert.throws(
       () =>

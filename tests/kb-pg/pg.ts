@@ -1,6 +1,6 @@
 // Thin psql driver for the PG 18 suite. scripts/kb-pg18-suite.sh owns the
 // cluster and exports KB_PGHOST / KB_PGPORT / KB_PGBIN.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -30,24 +30,39 @@ export interface PsqlOptions {
   org?: string | null
 }
 
-/** Runs SQL and returns rows as arrays of text cells (`|`-separated by psql -At). */
-export function psql(sql: string, { db, user = 'kb_runtime', org = null }: PsqlOptions): string[][] {
+/** Runs SQL in one session and returns psql's raw stdout. */
+export function psqlRaw(sql: string, { db, user = 'kb_runtime', org = null }: PsqlOptions): string {
   const prelude = org === null ? '' : `SET app.org_id = ${lit(org)};\n`
   try {
-    const out = execFileSync(
+    return execFileSync(
       `${BIN}/psql`,
       ['-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-h', HOST!, '-p', PORT!, '-U', user, '-d', db, '-f', '-'],
-      { input: prelude + sql, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }
+      { input: prelude + sql, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }
     )
-    return out
-      .split('\n')
-      .filter((l) => l.length > 0)
-      .map((l) => l.split('|'))
   } catch (err: any) {
     const stderr = String(err.stderr ?? '')
     const m = /ERROR:\s+([0-9A-Z]{5}):\s*(.*)/.exec(stderr)
     throw new PgError(m?.[1] ?? 'XXXXX', m?.[2] ?? stderr)
   }
+}
+
+/** Runs SQL and returns stdout and stderr, where psql prints server LOG messages. */
+export function psqlWithLog(sql: string, user: PsqlOptions['user'], db: string): { stdout: string; stderr: string } {
+  const r = spawnSync(`${BIN}/psql`, ['-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', '-h', HOST!, '-p', PORT!, '-U', user!, '-d', db, '-f', '-'], {
+    input: sql,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  if (r.status !== 0) throw new PgError('XXXXX', r.stderr)
+  return { stdout: r.stdout, stderr: r.stderr }
+}
+
+/** Runs SQL and returns rows as arrays of text cells (`|`-separated by psql -At). */
+export function psql(sql: string, opts: PsqlOptions): string[][] {
+  return psqlRaw(sql, opts)
+    .split('\n')
+    .filter((l) => l.length > 0)
+    .map((l) => l.split('|'))
 }
 
 export const scalar = (sql: string, opts: PsqlOptions) => psql(sql, opts)[0]?.[0]

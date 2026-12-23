@@ -1,5 +1,5 @@
--- Least-privilege runtime role for archway.kb.v1. Run after 0001_kb_core.sql,
--- as the schema owner. Safe to re-run.
+-- Least-privilege roles for archway.kb.v1. Run after 0001_kb_core.sql as a
+-- superuser (BYPASSRLS and ownership transfer need one). Safe to re-run.
 --
 -- kb_app is a NOLOGIN group role. Give each service its own login role that
 -- inherits it, with the password set out of band, never in this file:
@@ -9,6 +9,9 @@ DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'kb_app') THEN
     CREATE ROLE kb_app NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'kb_search') THEN
+    CREATE ROLE kb_search NOLOGIN;
   END IF;
 END
 $$;
@@ -24,3 +27,15 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON kb.kb_law_documents, kb.kb_law_chunks, k
 GRANT SELECT, INSERT, UPDATE ON kb.kb_proposals TO kb_app;
 -- Append-only: quarantine rows, retrieval events and hydrations are never rewritten.
 GRANT SELECT, INSERT ON kb.kb_ingest_quarantine, kb.kb_retrieval_events, kb.kb_hydrations TO kb_app;
+
+-- kb_search only owns kb.search_chunks(). It bypasses RLS so the planner can
+-- use the GIN indexes, cannot log in, and can read ids, filter columns, tsv
+-- and breadcrumb headings only: never a body, title or proposal text.
+ALTER ROLE kb_search NOLOGIN NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;
+GRANT USAGE ON SCHEMA kb TO kb_search;
+GRANT EXECUTE ON FUNCTION kb.current_org_id() TO kb_search;
+GRANT SELECT (id, org_id, lifecycle, lane, scope, clearance, valid_from, valid_until) ON kb.kb_law_documents TO kb_search;
+GRANT SELECT (id, org_id, document_id, breadcrumb, tsv) ON kb.kb_law_chunks TO kb_search;
+ALTER FUNCTION kb.search_chunks(text, text, timestamptz, text, text[], integer) OWNER TO kb_search;
+REVOKE ALL ON FUNCTION kb.search_chunks(text, text, timestamptz, text, text[], integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION kb.search_chunks(text, text, timestamptz, text, text[], integer) TO kb_app;

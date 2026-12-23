@@ -30,6 +30,12 @@ SET LOCAL app.org_id = '019b4a2e-0000-7000-8000-00000000000a';
 
 Caller identity, scopes and clearance come from the authenticated session. No tool input can widen them.
 
+## Search
+
+`kb.search_chunks(query, intent, as_of, max_clearance, scopes, max_results)` is the one hybrid retrieval query: `ts_rank_cd` over `tsv` and trigram similarity over `breadcrumb`, fused by reciprocal rank (k = 60). It returns chunk ids, document ids and per-arm ranks, never text.
+
+Under RLS, PostgreSQL will not use a GIN index for `@@` or `<%`, because those operators are not `LEAKPROOF`. So the function is `SECURITY DEFINER` and owned by `kb_search`: a `NOLOGIN BYPASSRLS` role with column grants on ids, filter columns, `tsv` and `breadcrumb` only. The function filters on `kb.current_org_id()` itself and returns nothing when `app.org_id` is unset. Read the matching text through the RLS-protected tables.
+
 ## Commands
 
 ```sh
