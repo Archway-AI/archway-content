@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { cn } from './utils.js'
 
 export interface DsTocItem {
   title: string
@@ -104,7 +103,7 @@ export function DsToc({
             <li key={item.url} data-depth={item.depth}>
               <a
                 href={item.url}
-                className={cn('ds-toc__link', isActive && 'is-active')}
+                className={isActive ? 'ds-toc__link is-active' : 'ds-toc__link'}
                 aria-current={isActive ? 'location' : undefined}
                 onClick={(event) => onEntryClick(event, item.url)}
               >

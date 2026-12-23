@@ -16,7 +16,8 @@
     "lint": "eslint packages scripts tests --max-warnings=0",
     "test": "node --test --experimental-strip-types tests/*.test.ts",
     "pack:check": "node scripts/pack-check.mjs",
-    "verify": "pnpm build && pnpm typecheck && pnpm lint && pnpm test && pnpm pack:check"
+    "pack:verify": "node packages/cms-mcp/dist/cli-main.js pack verify agent-pack",
+    "verify": "pnpm build && pnpm typecheck && pnpm lint && pnpm test && pnpm pack:check && pnpm pack:verify"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",

@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { cn } from './utils.js'
 import { DsHeader } from './DsHeader.js'
 import { DsFooter } from './DsFooter.js'
 import { DsSearchTrigger } from './DsSearchTrigger.js'
@@ -74,7 +73,7 @@ export function DsShell({
   const showRail = Boolean(rail) && surface !== 'hub' && surface !== 'data'
 
   return (
-    <DsScopeRoot className={cn('ds-surface', className)} surface={surface}>
+    <DsScopeRoot className={className ? `ds-surface ${className}` : 'ds-surface'} surface={surface}>
       <DsSearchProvider shortcut={searchShortcut} loadIndex={loadIndex}>
         <a href="#main-content" className="ds-skip">
           Skip to content

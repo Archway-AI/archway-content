@@ -78,21 +78,27 @@ function inSet(row: { getValue: (id: string) => unknown }, columnId: string, val
   return Array.isArray(value) && value.includes(String(row.getValue(columnId)))
 }
 
-const features = tableFeatures({
-  columnFilteringFeature,
-  globalFilteringFeature,
-  filteredRowModel: createFilteredRowModel(),
-  filterFns: { includesString: filterFn_includesString, inSet },
-  columnFacetingFeature,
-  facetedRowModel: createFacetedRowModel(),
-  facetedUniqueValues: createFacetedUniqueValues(),
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-  sortFns: { alphanumeric: sortFn_alphanumeric, basic: sortFn_basic },
-  columnVisibilityFeature,
-  rowSelectionFeature,
-})
-type Features = typeof features
+function createTableFeatures() {
+  return tableFeatures({
+    columnFilteringFeature,
+    globalFilteringFeature,
+    filteredRowModel: createFilteredRowModel(),
+    filterFns: { includesString: filterFn_includesString, inSet },
+    columnFacetingFeature,
+    facetedRowModel: createFacetedRowModel(),
+    facetedUniqueValues: createFacetedUniqueValues(),
+    rowSortingFeature,
+    sortedRowModel: createSortedRowModel(),
+    sortFns: { alphanumeric: sortFn_alphanumeric, basic: sortFn_basic },
+    columnVisibilityFeature,
+    rowSelectionFeature,
+  })
+}
+type Features = ReturnType<typeof createTableFeatures>
+let cachedFeatures: Features | undefined
+function getTableFeatures(): Features {
+  return (cachedFeatures ??= createTableFeatures())
+}
 
 export type DsDataTableValue = string | number | null | undefined
 
@@ -342,7 +348,7 @@ export function DsDataTable<TData extends RowData>({
   const columnById = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns])
 
   const table = useTable<Features, TData>({
-    features,
+    features: getTableFeatures(),
     columns: tableColumns,
     data: data as TData[],
     getRowId: (row: TData) => getRowId(row),

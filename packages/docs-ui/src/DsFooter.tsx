@@ -7,6 +7,7 @@ export function DsFooter({
   logo,
   noteLogo,
   newsletter,
+  prefetch,
 }: {
   links?: Array<{ label: string; href: string }>
   note?: string
@@ -17,6 +18,8 @@ export function DsFooter({
   noteLogo?: ReactNode
 
   newsletter?: ReactNode
+
+  prefetch?: boolean
 }) {
   return (
     <footer className="ds-footer">
@@ -33,7 +36,7 @@ export function DsFooter({
       ) : null}
       <nav aria-label="Footer">
         {links.map((l) => (
-          <Link key={l.href} href={l.href} className="ds-unstyled">
+          <Link key={l.href} href={l.href} prefetch={prefetch} className="ds-unstyled">
             {l.label}
           </Link>
         ))}

@@ -85,7 +85,10 @@ try {
       for (const [binName, relTarget] of Object.entries(manifest.bin)) {
         const binPath = join(pkgRoot, String(relTarget))
         const mode = statSync(binPath).mode
-        assert.ok((mode & 0o111) !== 0, `${pkg.name} bin "${binName}" (${relTarget}) is not executable`)
+        assert.ok(
+          (mode & 0o111) !== 0,
+          `${pkg.name} bin "${binName}" (${relTarget}) is not executable`
+        )
         const firstLine = readFileSync(binPath, 'utf8').split('\n')[0]
         assert.equal(
           firstLine,
@@ -114,7 +117,9 @@ try {
     }
 
     packed.push({ ...pkg, tgzPath, pkgRoot, fileCount: files.length })
-    console.log(`✔ ${pkg.name}@${manifest.version} (${files.length} files verified, 0 hygiene leaks)`)
+    console.log(
+      `✔ ${pkg.name}@${manifest.version} (${files.length} files verified, 0 hygiene leaks)`
+    )
   }
 
   // Consumer ESM runtime smoke & TypeScript declaration check
@@ -191,6 +196,7 @@ import { buildGateDoc, gatePublish } from '@archwayai/cms-core/studio-publish'
 import { BUILTIN_CONTENT_TYPES } from '@archwayai/cms-core/content-types'
 import { DS_THEMES, defineDsTheme, isDsTheme } from '@archwayai/docs-ui/theme'
 import { ARCHWAY_MARK_PATH } from '@archwayai/docs-ui/brand'
+import { dsDataTablePageRange } from '@archwayai/docs-ui/data-table-model'
 import { parseMdxToBlocks, blocksToMdx, validateMdx } from '@archwayai/mdx-blocks'
 import { CmsMcpServer, buildContextFromEnv, createCmsTools } from '@archwayai/cms-mcp'
 
@@ -261,6 +267,7 @@ assert.equal(isDsTheme('unknown-brand'), false)
 assert.equal(isDsTheme(''), false)
 assert.equal(defineDsTheme({ name: 'custom', modes: ['light'], fonts: ['geist-sans'], schemaVersion: 1 }).name, 'custom')
 assert.ok(ARCHWAY_MARK_PATH.length > 10)
+assert.equal(dsDataTablePageRange({ pageIndex: 0, pageSize: 10, rowsOnPage: 10, totalRows: 25 }).visible, '1–10 of 25')
 
 const mdx = '# Hello\\n\\n<Callout type="info" title="Tip">Works.</Callout>\\n\\n<CustomBox a={1} />\\n'
 assert.equal(validateMdx(mdx).ok, true)
@@ -270,7 +277,7 @@ assert.equal(blocks.some((b) => b.kind === 'rawMdx' && b.text === '<CustomBox a=
 assert.equal(blocksToMdx(parseMdxToBlocks(blocksToMdx(blocks))), blocksToMdx(blocks))
 
 const tools = createCmsTools()
-assert.equal(tools.size, 11)
+assert.equal(tools.size, 15)
 const ctx = buildContextFromEnv({})
 const server = new CmsMcpServer({ ctx })
 const initReply = await server.handleMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })
@@ -328,7 +335,21 @@ import { BASE_OWNED_FRONTMATTER_KEYS, topLevelFrontmatterKeyOf } from '@archwaya
 import { ContentApiError, mapContentApiErrorStatus } from '@archwayai/cms-core/content-api-error'
 import { buildGateDoc, gatePublish, type GateDocOptions } from '@archwayai/cms-core/studio-publish'
 import { DsThemeScope, DsDataTable, DocsReadingLayout } from '@archwayai/docs-ui'
+import { DsSiteShell, DsShell, DsHeader, DsFooter } from '@archwayai/docs-ui/shell'
 import { DS_THEMES, defineDsTheme } from '@archwayai/docs-ui/theme'
+import { DsThemeProvider, useDsTheme } from '@archwayai/docs-ui/theme-provider'
+import { DsPortalContainerContext, useDsPortalContainer, DsScopeRoot } from '@archwayai/docs-ui/portal'
+import { DsSearchProvider, DsSearchTrigger, prefetchDsSearchDialog } from '@archwayai/docs-ui/search'
+import {
+  DsSearchConfigProvider as SearchConfigProviderSubpath,
+  DsSearchProvider as SearchProviderOnlySubpath,
+  DsSearchTrigger as SearchTriggerOnlySubpath,
+} from '@archwayai/docs-ui/search-provider'
+import { DsSidebarNav, DsToc, DsBreadcrumb, DsTabs, DsMobileNav } from '@archwayai/docs-ui/navigation'
+import { DocsReadingLayout as ReadingLayoutSubpath, DsPageHeader, DsCardGrid } from '@archwayai/docs-ui/reading'
+import { DsProductHome, DsHomeButton } from '@archwayai/docs-ui/home'
+import { DsDataTable as DataTableSubpath, dsDataTablePageRange } from '@archwayai/docs-ui/data-table'
+import { DsIcon, DS_ICON_CONCEPTS, DsBrandMark } from '@archwayai/docs-ui/icons'
 import { ArchwayMark } from '@archwayai/docs-ui/brand'
 import { parseMdxToBlocks, blocksToMdx, validateMdx, type VBlock } from '@archwayai/mdx-blocks'
 import { CmsMcpServer, runCli, buildDecisionCard, type DecisionCard } from '@archwayai/cms-mcp'
@@ -355,8 +376,38 @@ export type Check = [
   typeof DsThemeScope,
   typeof DsDataTable,
   typeof DocsReadingLayout,
+  typeof DsSiteShell,
+  typeof DsShell,
+  typeof DsHeader,
+  typeof DsFooter,
   typeof DS_THEMES,
   typeof defineDsTheme,
+  typeof DsThemeProvider,
+  typeof useDsTheme,
+  typeof DsPortalContainerContext,
+  typeof useDsPortalContainer,
+  typeof DsScopeRoot,
+  typeof DsSearchProvider,
+  typeof DsSearchTrigger,
+  typeof prefetchDsSearchDialog,
+  typeof SearchConfigProviderSubpath,
+  typeof SearchProviderOnlySubpath,
+  typeof SearchTriggerOnlySubpath,
+  typeof DsSidebarNav,
+  typeof DsToc,
+  typeof DsBreadcrumb,
+  typeof DsTabs,
+  typeof DsMobileNav,
+  typeof ReadingLayoutSubpath,
+  typeof DsPageHeader,
+  typeof DsCardGrid,
+  typeof DsProductHome,
+  typeof DsHomeButton,
+  typeof DataTableSubpath,
+  typeof dsDataTablePageRange,
+  typeof DsIcon,
+  typeof DS_ICON_CONCEPTS,
+  typeof DsBrandMark,
   typeof ArchwayMark,
   typeof parseMdxToBlocks,
   typeof blocksToMdx,

@@ -2,10 +2,11 @@
 // Implements initialize, notifications/initialized, ping, tools/list, tools/call, resources/list, and resources/read.
 import type { Readable, Writable } from 'node:stream'
 import { createCmsTools, isToolResultFailure, type CmsToolContext, type CmsToolDefinition } from './tools.ts'
+import { getContentConfigJsonSchema } from './config-v1.ts'
 import { CMS_COMPONENTS } from './vocabulary.ts'
 
 export const MCP_SERVER_NAME = '@archwayai/cms-mcp'
-export const MCP_SERVER_VERSION = '1.0.1'
+export const MCP_SERVER_VERSION = '1.0.2'
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-03-26', '2024-11-05'] as const
 const MAX_LINE_BYTES = 1024 * 1024
 
@@ -169,6 +170,13 @@ export class CmsMcpServer {
                 'Standard MDX component signatures and usage guidance, including which components are modeled losslessly by @archwayai/mdx-blocks.',
               mimeType: 'application/json',
             },
+            {
+              uri: 'archway://content/config/schema',
+              name: 'Archway Content Config v1 Schema',
+              description:
+                'Draft 2020-12 JSON Schema for archway.content.config.v1 declarative repository configuration.',
+              mimeType: 'application/json',
+            },
           ],
         })
 
@@ -195,6 +203,17 @@ export class CmsMcpServer {
           return ok({
             contents: [
               { uri, mimeType: 'application/json', text: JSON.stringify(CMS_COMPONENTS, null, 2) },
+            ],
+          })
+        }
+        if (uri === 'archway://content/config/schema') {
+          return ok({
+            contents: [
+              {
+                uri,
+                mimeType: 'application/json',
+                text: JSON.stringify(getContentConfigJsonSchema(), null, 2),
+              },
             ],
           })
         }

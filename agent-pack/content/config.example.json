@@ -1,0 +1,170 @@
+{
+  "schema": "archway.content.config.v1",
+  "schema_version": "1",
+  "content_sha256": "8097ca357cbae7a4d4539b91bc3fb84e72e730f6ce15545c956a9ca7ec7f4b41",
+  "resources": {
+    "content_types": [
+      {
+        "base": "article",
+        "dir": "blog",
+        "id": "posts",
+        "label": "Post",
+        "routeBase": "/blog",
+        "surfaces": {
+          "llms": true,
+          "nav": false,
+          "rss": true,
+          "sitemap": true
+        },
+        "visibility": "public"
+      },
+      {
+        "base": "page",
+        "dir": "pages",
+        "id": "pages",
+        "label": "Page",
+        "routeBase": "",
+        "surfaces": {
+          "llms": false,
+          "nav": true,
+          "rss": false,
+          "sitemap": true
+        },
+        "visibility": "public"
+      },
+      {
+        "base": "page",
+        "dir": "docs",
+        "id": "docs",
+        "label": "Doc",
+        "routeBase": "/docs",
+        "studio": {
+          "groupBy": "section",
+          "navLabel": "Documentation"
+        },
+        "surfaces": {
+          "llms": true,
+          "nav": true,
+          "rss": false,
+          "sitemap": true
+        },
+        "visibility": "public"
+      }
+    ],
+    "providers": {
+      "blob": {
+        "enabled": false,
+        "prefix": "content",
+        "provider": "vercel-blob",
+        "token_ref": {
+          "$secretRef": "env:BLOB_READ_WRITE_TOKEN"
+        }
+      },
+      "github": {
+        "base_path": "content",
+        "branch": "content",
+        "deploy_branch": "main",
+        "enabled": true,
+        "mode": "pull-request",
+        "repo": "northwind-docs/editorial-content",
+        "token_ref": {
+          "$secretRef": "env:GITHUB_CONTENT_TOKEN"
+        }
+      },
+      "search": {
+        "enabled": true,
+        "engine": "static"
+      }
+    },
+    "site": {
+      "base_url": "https://docs.northwind-example.test",
+      "content_root": "content",
+      "description": "Clean-room synthetic documentation and editorial portal built on Archway Content.",
+      "name": "Northwind Docs",
+      "surfaces": {
+        "docs_nav": {
+          "default_group_by": "section",
+          "enabled": true,
+          "group_order": "min-order"
+        },
+        "llms_txt": {
+          "enabled": true,
+          "include_full": true,
+          "path": "/llms.txt",
+          "twin_prefix": "/md"
+        },
+        "rss": {
+          "enabled": true,
+          "path": "/feed.xml"
+        },
+        "sitemap": {
+          "enabled": true,
+          "path": "/sitemap.xml"
+        }
+      }
+    },
+    "surfaces": {
+      "cli": "supported",
+      "db_multi_tenant": "not_applicable_stateless_toolkit",
+      "http_api": "not_applicable_stateless_toolkit",
+      "json_files": "supported",
+      "mcp": "supported"
+    },
+    "taxonomy": {
+      "categories": [
+        {
+          "description": "Product updates, launches, and release notes.",
+          "name": "Product",
+          "slug": "product"
+        },
+        {
+          "description": "Architecture, deep dives, and how we build.",
+          "name": "Engineering",
+          "slug": "engineering"
+        },
+        {
+          "description": "Basic Guide walkthroughs and step-by-step tutorials.",
+          "name": "Guides",
+          "slug": "guides"
+        },
+        {
+          "description": "Editorial announcements and community notes.",
+          "name": "Other",
+          "slug": "other"
+        }
+      ],
+      "hubs": [
+        {
+          "collection": "docs",
+          "description": "Curated onboarding documentation for Northwind Docs.",
+          "featured_slugs": [
+            "getting-started",
+            "agent-safety"
+          ],
+          "slug": "getting-started",
+          "title": "Getting Started Hub"
+        }
+      ],
+      "tags": [
+        {
+          "description": "Declarative JSON configuration workflows.",
+          "label": "Config as Code",
+          "slug": "config-as-code"
+        },
+        {
+          "description": "Markdown and JSX authoring guides.",
+          "label": "MDX",
+          "slug": "mdx"
+        }
+      ]
+    },
+    "theme": {
+      "accent": "#114d48",
+      "font_body": "Instrument Sans",
+      "font_display": "Instrument Serif",
+      "font_mono": "Geist Mono",
+      "preset": "archway",
+      "surface_mode": "system"
+    }
+  }
+}
