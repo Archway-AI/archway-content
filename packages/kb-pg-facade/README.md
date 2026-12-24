@@ -20,7 +20,7 @@ The caller's `PrincipalLens` (`principal`, `pods`, `scopes`, `max_clearance`) co
 - `kb_read` takes a UUIDv7 or a `pod://` URI. It returns `content_sha256`.
 - All three read tools refuse to serve text that matches a secret or home-path pattern. `kb_read` answers `not_found`; `kb_search` and `kb_context` drop the chunk.
 - `kb_context` returns governing documents first, then search hits, then Layer 2/3 supplements. The serialized output stays under 32 KiB and within `token_budget`. Each call logs `kb_hydrations`.
-- `kb_propose_update` rejects secrets, links across a forbidden pod boundary and invalid MDX. It then applies the `@archwayai/cms-mcp` two-key gate. It writes one `open` row in `kb_proposals` only when `confirm: true` is set, `CMS_MCP_ALLOW_WRITES=1` is set in `env` (default `process.env`), and the host did not pass `allowWrites: false`. `allowWrites: true` alone does not open the gate. Otherwise it returns the Decision Card. It never changes `kb_law_documents`.
+- `kb_propose_update` rejects secrets, links across a forbidden pod boundary (judged by the org's pod kinds) and invalid MDX. It then applies the `@archwayai/cms-mcp` two-key gate. It writes one `open` row in `kb_proposals` only when `confirm: true` is set, `CMS_MCP_ALLOW_WRITES=1` is set in `env` (default `process.env`), and the host did not pass `allowWrites: false`. `allowWrites: true` alone does not open the gate. Otherwise it returns the Decision Card. It never changes `kb_law_documents`.
 
 A `Layer23Provider` lets the host add agent commitments, weather or Action Ledger receipts. The facade drops raw `stdout:`/`stderr:` lines and every `Tool receipts` block: from a `Tool receipts:` marker anywhere in a line, or a `Tool receipts` heading, to the next other heading or the end. It also drops any supplement that carries a secret.
 
@@ -36,7 +36,12 @@ A `Layer23Provider` lets the host add agent commitments, weather or Action Ledge
 - A new active version that `supersedes` the old one retires it in the same transaction.
 - A refused file rolls back every write it made.
 
-Pods are provisioned by the schema owner, because `kb_app` can only read `kb_pods`. The indexer checks the pod and never creates it.
+Links in the body and in `evidence_refs` are judged by the org's registered pod kinds (`podKindsIn(tx)`), so a `primary` pod such as `magic-story` may cite a `shared` pod such as `shopify-docs`. A file in a pod registered as `personal` is quarantined as `personal_path`, whatever its slug. The database trigger on `kb_edges` applies the same rule again.
+
+## Pods and lenses
+
+- `ensurePod(pool, org, { slug, title, kind?, description?, group? })` registers a pod or converges an existing one to the spec, and returns its row. `kind` defaults to `inferPodKind(slug)`. Run it with the provisioning role (the schema owner): `kb_app` can only read `kb_pods`, so the runtime gets permission denied. The indexer checks the pod and never creates it.
+- `lensForPrincipal(pool, org, { principal, pods, scopes, max_clearance })` turns a pod grant into a `PrincipalLens` of registered slugs. `'*'` means every `primary` and `shared` pod. A personal pod is in the lens only when it is named. Names that are not registered drop out, and a lens with no pod left throws.
 
 ## Tests
 

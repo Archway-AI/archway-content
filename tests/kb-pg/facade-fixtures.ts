@@ -19,6 +19,12 @@ export const POD_IDS = {
   'personal-sam': '019b4a2e-7c1d-7a3b-8f00-0000000000ae',
 } as const
 export const ORG_B_ARCHWAY_POD = '019b4a2e-7c1d-7a3b-8f00-0000000000ba'
+const POD_KINDS: Record<keyof typeof POD_IDS, string> = {
+  archway: 'primary',
+  'client-acme': 'shared',
+  'client-globex': 'shared',
+  'personal-sam': 'personal',
+}
 
 export type PoolRole = 'kb_runtime' | 'kb_owner' | 'postgres'
 
@@ -26,14 +32,14 @@ export function connect(db: string, user: PoolRole = 'kb_runtime'): KbPool & { e
   return new pg.Pool({ host: process.env.KB_PGHOST, port: Number(process.env.KB_PGPORT), database: db, user, max: 4 })
 }
 
-/** Fresh database with org A's four pods and org B's archway pod. */
+/** Fresh database with org A's four pods and org B's archway pod, each with an explicit kind. */
 export function facadeDatabase(db: string): void {
   freshDatabase(db)
   const pods = Object.entries(POD_IDS)
-    .map(([slug, id]) => `('${id}', '${slug}', '${slug}')`)
+    .map(([slug, id]) => `('${id}', '${slug}', '${POD_KINDS[slug as keyof typeof POD_IDS]}', '${slug}')`)
     .join(', ')
-  psql(`INSERT INTO kb.kb_pods (id, slug, title) VALUES ${pods}`, { db, user: 'kb_owner', org: ORG_A })
-  psql(`INSERT INTO kb.kb_pods (id, slug, title) VALUES ('${ORG_B_ARCHWAY_POD}', 'archway', 'Archway B')`, {
+  psql(`INSERT INTO kb.kb_pods (id, slug, kind, title) VALUES ${pods}`, { db, user: 'kb_owner', org: ORG_A })
+  psql(`INSERT INTO kb.kb_pods (id, slug, kind, title) VALUES ('${ORG_B_ARCHWAY_POD}', 'archway', 'primary', 'Archway B')`, {
     db,
     user: 'kb_owner',
     org: ORG_B,
@@ -58,7 +64,8 @@ export function uuid7(): string {
 }
 
 export interface DocSpec {
-  pod?: keyof typeof POD_IDS
+  /** A fixture pod, or any registered slug together with its podId. */
+  pod?: keyof typeof POD_IDS | (string & {})
   podId?: string
   lane?: 'law' | 'evidence'
   path: string
@@ -85,7 +92,7 @@ export function kbFile(spec: DocSpec): { path: string; source: string; id: strin
   const id = spec.id ?? uuid7()
   const meta = {
     id,
-    pod_id: spec.podId ?? POD_IDS[pod],
+    pod_id: spec.podId ?? POD_IDS[pod as keyof typeof POD_IDS],
     path: spec.path,
     title: spec.title ?? `Doc ${spec.path}`,
     tldr: '',

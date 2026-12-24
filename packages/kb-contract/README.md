@@ -16,9 +16,29 @@ The `archway.kb.v1` contract. One source for every service that reads or writes 
 | `sql/sqlite_kb_core.sql` | SQLite mirror with FTS5 (porter and trigram). `sqlite_kb_optional_vec0.sql` adds sqlite-vec. |
 | `fixtures/boundary-cases.json` | URI and link verdicts every implementation must reproduce. |
 
+## Pods
+
+A pod slug is any lowercase kebab-case name that starts with a letter, up to 64 characters: `archway`, `magic-story`, `hgv-cdp`, `vendor-x`. The slug names no owner. What a pod may link to comes from its kind, stored in `kb_pods.kind`:
+
+| Kind | Meaning |
+| --- | --- |
+| `primary` | The org's own pod. It may cite `shared` pods. |
+| `shared` | A pod the primary pod may cite, such as a client's or a vendor's docs. It cites only itself. |
+| `personal` | Sealed. Nothing links in or out. |
+
+A pod with no `kb_pods` row gets a default from `inferPodKind()` and the SQL function `kb.pod_kind()`: `archway` is `primary`, `personal` and `personal-*` are `personal`, and every other slug is `shared`. A registered kind always wins. A new `kb_pods` row without a kind is `shared`.
+
+`kb_pods` also stores `title`, `description` (empty by default) and an optional `pod_group` label such as `Clients`. `KbBase` returns them as `title`, `description` and `group`.
+
 ## Pod boundary
 
-A link may stay inside one pod, or go from `archway` to a `client-*` pod. Every other direction is rejected: client to archway, client to client, and anything into or out of a `personal-*` pod. `checkPodLink()` and the SQL function `kb.pod_link_allowed()` apply the same rule, and `kb_edges` derives its source URI from the stored document so a writer cannot forge it.
+A link may stay inside one pod, or go from a `primary` pod to a `shared` pod. Every other direction is rejected: shared to primary, shared to shared, and anything into or out of a personal pod.
+
+- `podLinkAllowed(srcPod, srcKind, dstPod, dstKind)` is the rule. `kb.pod_link_allowed_by_kind()` is the same rule in SQL.
+- `checkPodLink(srcUri, dstUri, kinds?)` parses both URIs and looks each pod up in `kinds`, falling back to `inferPodKind()`. `planIngest()` takes the same map as `podKinds`.
+- `kb.pod_link_allowed(src, dst)` is the SQL check with inferred kinds only.
+- The `kb_edges_pod_boundary` trigger runs on every insert and update of `kb_edges`. It reads both kinds from the writing org's `kb_pods` rows, falls back to `kb.pod_kind()`, and raises `check_violation` with a message that starts `pod_boundary:`. `kb_edges` derives its source URI from the stored document, so a writer cannot forge it.
+- Changing a pod's kind does not re-check edges that are already stored.
 
 ## Tenancy
 

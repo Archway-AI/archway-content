@@ -18,8 +18,9 @@ $$;
 ALTER ROLE kb_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;
 
 GRANT USAGE ON SCHEMA kb TO kb_app;
-GRANT EXECUTE ON FUNCTION kb.current_org_id(), kb.pod_kind(text), kb.pod_link_allowed(text, text),
-  kb.pod_uris_valid(text[]), kb.ingest_violation(text), kb.edges_derive_src_uri() TO kb_app;
+GRANT EXECUTE ON FUNCTION kb.current_org_id(), kb.pod_kind(text), kb.pod_of_uri(text), kb.pod_link_allowed(text, text),
+  kb.pod_link_allowed_by_kind(text, text, text, text), kb.pod_uris_valid(text[]), kb.ingest_violation(text),
+  kb.edges_derive_src_uri(), kb.enforce_edge_pod_boundary() TO kb_app;
 
 -- Pods are provisioned by the schema owner; the runtime only reads them.
 GRANT SELECT ON kb.kb_pods TO kb_app;

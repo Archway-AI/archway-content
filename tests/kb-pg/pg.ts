@@ -114,8 +114,9 @@ export const KB_TABLES = [
 /** One row in every tenant table for `org`, written through RLS as the owner. */
 export function seedOrg(db: string, org: string): void {
   psql(
-    `INSERT INTO kb.kb_pods (slug, title) VALUES
-       ('archway', 'Archway'), ('client-acme', 'Acme'), ('client-globex', 'Globex'), ('personal-sam', 'Sam');
+    `INSERT INTO kb.kb_pods (slug, kind, title) VALUES
+       ('archway', 'primary', 'Archway'), ('client-acme', 'shared', 'Acme'), ('client-globex', 'shared', 'Globex'),
+       ('personal-sam', 'personal', 'Sam');
      INSERT INTO kb.kb_law_documents (pod_id, path, title, type, lifecycle, lane, authority, content_sha256)
        SELECT id, 'policies/refunds.md', 'Refund policy', 'policy', 'active', 'law', 'role:support', repeat('a', 64)
        FROM kb.kb_pods WHERE slug = 'archway';

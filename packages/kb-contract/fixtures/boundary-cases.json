@@ -11,12 +11,21 @@
     { "uri": "pod://archway/law//x.md", "valid": false },
     { "uri": "pod://archway/law/", "valid": false },
     { "uri": "pod://archway/law/.env", "valid": false },
-    { "uri": "pod://vendor-x/law/a.md", "valid": false },
+    { "uri": "pod://vendor-x/law/a.md", "valid": true },
     { "uri": "pod://client-/law/a.md", "valid": false },
     { "uri": "pod://client-acme-/law/a.md", "valid": false },
     { "uri": "pod://archway/law/x.md?y=1", "valid": false },
     { "uri": "https://archway/law/x.md", "valid": false },
-    { "uri": " pod://archway/law/x.md", "valid": false }
+    { "uri": " pod://archway/law/x.md", "valid": false },
+    { "uri": "pod://magic-story/law/brand/voice.md", "valid": true },
+    { "uri": "pod://hgv-cdp/evidence/segments/q3.md", "valid": true },
+    { "uri": "pod://personal/law/notes.md", "valid": true },
+    { "uri": "pod://a/law/x", "valid": true },
+    { "uri": "pod://team-1/evidence/x.md", "valid": true },
+    { "uri": "pod://123/law/a.md", "valid": false },
+    { "uri": "pod://a--b/law/a.md", "valid": false },
+    { "uri": "pod://-foo/law/a.md", "valid": false },
+    { "uri": "pod://foo_bar/law/a.md", "valid": false }
   ],
   "links": [
     { "src": "pod://archway/law/a.md", "dst": "pod://archway/evidence/b.md", "allowed": true },
@@ -30,6 +39,16 @@
     { "src": "pod://personal-sam/law/a.md", "dst": "pod://archway/law/b.md", "allowed": false },
     { "src": "pod://personal-sam/law/a.md", "dst": "pod://client-acme/law/b.md", "allowed": false },
     { "src": "pod://archway/law/a.md", "dst": "pod://archway/law/../b.md", "allowed": false },
-    { "src": "pod://vendor-x/law/a.md", "dst": "pod://vendor-x/law/b.md", "allowed": false }
+    { "src": "pod://vendor-x/law/a.md", "dst": "pod://vendor-x/law/b.md", "allowed": true },
+    { "src": "pod://magic-story/law/a.md", "dst": "pod://shopify-docs/law/b.md", "kinds": { "magic-story": "primary", "shopify-docs": "shared" }, "allowed": true },
+    { "src": "pod://shopify-docs/law/a.md", "dst": "pod://magic-story/law/b.md", "kinds": { "magic-story": "primary", "shopify-docs": "shared" }, "allowed": false },
+    { "src": "pod://magic-story/law/a.md", "dst": "pod://hgv-cdp/evidence/b.md", "kinds": { "magic-story": "shared", "hgv-cdp": "shared" }, "allowed": false },
+    { "src": "pod://magic-story/law/a.md", "dst": "pod://personal-mike/law/b.md", "kinds": { "magic-story": "primary", "personal-mike": "personal" }, "allowed": false },
+    { "src": "pod://magic-story/law/a.md", "dst": "pod://magic-story/evidence/b.md", "kinds": { "magic-story": "primary" }, "allowed": true },
+    { "src": "pod://hgv-cdp/law/a.md", "dst": "pod://magic-story/law/b.md", "kinds": { "magic-story": "primary", "hgv-cdp": "shared" }, "allowed": false },
+    { "src": "pod://archway/law/a.md", "dst": "pod://client-acme/law/b.md", "kinds": { "archway": "shared", "client-acme": "shared" }, "allowed": false },
+    { "src": "pod://magic-story/law/a.md", "dst": "pod://mike-notes/law/b.md", "kinds": { "magic-story": "primary", "mike-notes": "personal" }, "allowed": false },
+    { "src": "pod://magic-story/law/a.md", "dst": "pod://unregistered/law/b.md", "kinds": { "magic-story": "primary" }, "allowed": true },
+    { "src": "pod://magic-story/law/a.md", "dst": "pod://personal-zoe/law/b.md", "kinds": { "magic-story": "primary" }, "allowed": false }
   ]
 }

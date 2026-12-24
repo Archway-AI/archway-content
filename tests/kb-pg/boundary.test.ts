@@ -2,26 +2,35 @@ import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { checkPodLink, ingestViolation, parsePodUri } from '../../packages/kb-contract/src/index.ts'
+import { checkPodLink, inferPodKind, ingestViolation, parsePodUri } from '../../packages/kb-contract/src/index.ts'
 import { fakeSecrets } from '../kb-fixtures.ts'
-import { ORG_A, PgError, freshDatabase, lit, psql, scalar, seedOrg, textArray } from './pg.ts'
+import { ORG_A, ORG_B, PgError, type PsqlOptions, freshDatabase, lit, psql, scalar, seedOrg, textArray } from './pg.ts'
 
 const db = 'kb_boundary'
 const cases = JSON.parse(
   readFileSync(resolve(import.meta.dirname, '../../packages/kb-contract/fixtures/boundary-cases.json'), 'utf8')
 )
 const as = { db, org: ORG_A }
+const owner = { db, user: 'kb_owner' as const, org: ORG_A }
+const isBoundary = (e: PgError) => e.sqlstate === '23514' && e.message.includes('pod_boundary')
 const isCheckViolation = (constraint?: string) => (e: PgError) =>
   e.sqlstate === '23514' && (!constraint || e.message.includes(constraint))
 
-function docIn(pod: string, path: string): string {
+function docIn(pod: string, path: string, opts = as, lane = 'law'): string {
   return scalar(
     `INSERT INTO kb.kb_law_documents (pod_id, path, title, type, lane, authority, content_sha256)
-     SELECT id, ${lit(path)}, 'Doc', 'note', 'law', 'role:x', repeat('c', 64) FROM kb.kb_pods WHERE slug = ${lit(pod)}
+     SELECT id, ${lit(path)}, 'Doc', 'note', ${lit(lane)}, 'role:x', repeat('c', 64) FROM kb.kb_pods WHERE slug = ${lit(pod)}
      RETURNING id`,
-    as
+    opts
   )!
 }
+
+const edgeFrom = (doc: string, dst: string, opts: PsqlOptions = as) =>
+  psql(`INSERT INTO kb.kb_edges (src_document_id, dst_uri, kind) VALUES ('${doc}', ${lit(dst)}, 'cites') RETURNING src_uri`, opts)
+
+const registerPod = (slug: string, kind: string) =>
+  `INSERT INTO kb.kb_pods (slug, kind, title) VALUES (${lit(slug)}, ${lit(kind)}, ${lit(slug)})
+   ON CONFLICT (org_id, slug) DO UPDATE SET kind = EXCLUDED.kind;`
 
 describe('PG 18: pod:// boundary and ingestion guard', () => {
   before(() => {
@@ -29,12 +38,49 @@ describe('PG 18: pod:// boundary and ingestion guard', () => {
     seedOrg(db, ORG_A)
   })
 
-  it('kb.pod_link_allowed() and checkPodLink() agree on every fixture link', () => {
-    for (const { src, dst, allowed } of cases.links) {
+  it('kb.pod_link_allowed() and checkPodLink() agree on every fixture link judged by slug alone', () => {
+    for (const { src, dst, kinds, allowed } of cases.links) {
+      if (kinds) continue
       assert.equal(checkPodLink(src, dst).ok, allowed, `ts ${src} -> ${dst}`)
       assert.equal(scalar(`SELECT kb.pod_link_allowed(${lit(src)}, ${lit(dst)})`, as), allowed ? 't' : 'f', `pg ${src} -> ${dst}`)
     }
     assert.equal(scalar(`SELECT kb.pod_link_allowed(NULL, 'pod://archway/law/a.md')`, as), 'f', 'NULL never passes')
+  })
+
+  it('the kb_edges trigger and checkPodLink() agree on every fixture link with registered kinds', () => {
+    for (const { src, dst, kinds, allowed } of cases.links) {
+      const from = parsePodUri(src)
+      assert.ok(from.ok, src)
+      const registered: Record<string, string> = { [from.value.pod]: inferPodKind(from.value.pod), ...kinds }
+      const sql = `BEGIN;
+        ${Object.entries(registered).map(([slug, kind]) => registerPod(slug, kind)).join('\n')}
+        WITH d AS (
+          INSERT INTO kb.kb_law_documents (pod_id, path, title, type, lane, authority, content_sha256)
+          SELECT id, ${lit(from.value.path)}, 'Doc', 'note', ${lit(from.value.lane)}, 'role:x', repeat('c', 64)
+          FROM kb.kb_pods WHERE slug = ${lit(from.value.pod)} RETURNING id)
+        INSERT INTO kb.kb_edges (src_document_id, dst_uri, kind) SELECT id, ${lit(dst)}, 'cites' FROM d RETURNING src_uri;
+        ROLLBACK;`
+      assert.equal(checkPodLink(src, dst, kinds).ok, allowed, `ts ${src} -> ${dst}`)
+      if (allowed) assert.deepEqual(psql(sql, owner), [[src]], `pg ${src} -> ${dst}`)
+      else assert.throws(() => psql(sql, owner), isBoundary, `pg ${src} -> ${dst}`)
+    }
+  })
+
+  it('kb.pod_kind() and kb.pod_link_allowed_by_kind() match inferPodKind() and podLinkAllowed()', () => {
+    for (const slug of ['archway', 'personal', 'personal-mike', 'magic-story', 'hgv-cdp', 'client-acme', 'personalmike']) {
+      assert.equal(scalar(`SELECT kb.pod_kind(${lit(slug)})`, as), inferPodKind(slug), slug)
+    }
+    const kinds = ['primary', 'shared', 'personal']
+    const pg = psql(
+      `SELECT s, d, kb.pod_link_allowed_by_kind('a', s, 'b', d), kb.pod_link_allowed_by_kind('a', s, 'a', d)
+       FROM unnest(${textArray(kinds)}) s, unnest(${textArray(kinds)}) d ORDER BY 1, 2`,
+      as
+    )
+    for (const [s, d, cross, same] of pg) {
+      assert.equal(cross, s === 'primary' && d === 'shared' ? 't' : 'f', `${s} -> ${d}`)
+      assert.equal(same, 't', `same pod ${s}`)
+    }
+    assert.equal(scalar(`SELECT kb.pod_link_allowed_by_kind(NULL, 'primary', 'b', 'shared') IS NOT NULL`, as), 't', 'never NULL')
   })
 
   it('kb.pod_uris_valid() and parsePodUri() agree on every fixture URI', () => {
@@ -44,7 +90,7 @@ describe('PG 18: pod:// boundary and ingestion guard', () => {
     }
   })
 
-  it('stores archway -> client edges and rejects client -> archway / personal reverse links', () => {
+  it('stores primary -> shared edges and rejects shared -> primary, shared -> shared and -> personal links', () => {
     const archwayDoc = docIn('archway', 'pricing.md')
     const clientDoc = docIn('client-acme', 'sla.md')
     const edge = (src: string, dst: string, forgedSrc?: string) =>
@@ -56,14 +102,63 @@ describe('PG 18: pod:// boundary and ingestion guard', () => {
     assert.deepEqual(edge(archwayDoc, 'pod://client-acme/law/sla.md'), [['pod://archway/law/pricing.md']])
     assert.deepEqual(edge(clientDoc, 'pod://client-acme/evidence/tickets/t-9.md'), [['pod://client-acme/law/sla.md']])
     for (const dst of ['pod://archway/law/pricing.md', 'pod://personal-sam/law/notes.md', 'pod://client-globex/law/a.md']) {
-      assert.throws(() => edge(clientDoc, dst), isCheckViolation('kb_edges_pod_boundary'), dst)
+      assert.throws(() => edge(clientDoc, dst), isBoundary, dst)
     }
     assert.throws(
       () => edge(clientDoc, 'pod://archway/law/pricing.md', 'pod://archway/law/pricing.md'),
-      isCheckViolation('kb_edges_pod_boundary'),
+      isBoundary,
       'a forged src_uri is overwritten from the source document'
     )
-    assert.throws(() => edge(archwayDoc, 'pod://archway/law/../x.md'), isCheckViolation('kb_edges_pod_boundary'))
+    assert.throws(() => edge(archwayDoc, 'pod://archway/law/../x.md'), isBoundary)
+    assert.throws(() => edge(archwayDoc, 'pod://personal-sam/law/notes.md'), isBoundary, 'primary -> personal')
+  })
+
+  it('enforces kinds stored in kb_pods for neutral slugs, for the runtime role, on insert and update', () => {
+    psql(
+      `${registerPod('magic-story', 'primary')} ${registerPod('shopify-docs', 'shared')}
+       INSERT INTO kb.kb_pods (slug, title) VALUES ('hgv-cdp', 'HGV CDP');
+       ${registerPod('personal-mike', 'personal')} ${registerPod('mike-notes', 'personal')}`,
+      owner
+    )
+    assert.equal(scalar(`SELECT kind FROM kb.kb_pods WHERE slug = 'hgv-cdp'`, as), 'shared', 'kind defaults to shared')
+    const magic = docIn('magic-story', 'brand/voice.md')
+    const shopify = docIn('shopify-docs', 'api/orders.md')
+    const hgv = docIn('hgv-cdp', 'segments/q3.md', as, 'evidence')
+    assert.deepEqual(edgeFrom(magic, 'pod://shopify-docs/law/api/orders.md'), [['pod://magic-story/law/brand/voice.md']])
+    assert.deepEqual(edgeFrom(magic, 'pod://hgv-cdp/evidence/segments/q3.md'), [['pod://magic-story/law/brand/voice.md']])
+    assert.deepEqual(edgeFrom(magic, 'pod://unregistered/law/x.md'), [['pod://magic-story/law/brand/voice.md']], 'unregistered falls back to shared')
+    assert.deepEqual(edgeFrom(hgv, 'pod://hgv-cdp/law/x.md'), [['pod://hgv-cdp/evidence/segments/q3.md']], 'same pod')
+    const refused: Array<[string, string, string]> = [
+      [shopify, 'pod://magic-story/law/brand/voice.md', 'shopify-docs (shared) to magic-story (primary)'],
+      [hgv, 'pod://shopify-docs/law/api/orders.md', 'hgv-cdp (shared) to shopify-docs (shared)'],
+      [magic, 'pod://personal-mike/law/diary.md', 'magic-story (primary) to personal-mike (personal)'],
+      [magic, 'pod://mike-notes/law/diary.md', 'magic-story (primary) to mike-notes (personal)'],
+      [magic, 'pod://personal-zoe/law/diary.md', 'magic-story (primary) to personal-zoe (personal)'],
+      [magic, 'pod://archway/law/pricing.md', 'magic-story (primary) to archway (primary)'],
+    ]
+    for (const [doc, dst, words] of refused) {
+      assert.throws(() => edgeFrom(doc, dst), (e: PgError) => isBoundary(e) && e.message.includes(`link from ${words} is not allowed`), words)
+    }
+    const edge = scalar(`SELECT id FROM kb.kb_edges WHERE dst_uri = 'pod://shopify-docs/law/api/orders.md'`, as)!
+    assert.throws(() => psql(`UPDATE kb.kb_edges SET dst_uri = 'pod://personal-mike/law/x.md' WHERE id = '${edge}'`, as), isBoundary)
+    assert.throws(() => psql(`UPDATE kb.kb_edges SET src_document_id = '${shopify}', dst_uri = 'pod://magic-story/law/x.md' WHERE id = '${edge}'`, as), isBoundary)
+    assert.equal(scalar(`SELECT dst_uri FROM kb.kb_edges WHERE id = '${edge}'`, as), 'pod://shopify-docs/law/api/orders.md')
+  })
+
+  it('reads kinds from the writing org only: a kind registered in one org never applies in another', () => {
+    const b = { db, org: ORG_B }
+    psql(`${registerPod('archway', 'shared')} ${registerPod('client-acme', 'shared')} ${registerPod('magic-story', 'shared')}`, { ...owner, org: ORG_B })
+    const bArchway = docIn('archway', 'pricing.md', b)
+    const bMagic = docIn('magic-story', 'brand/voice.md', b)
+    assert.throws(() => edgeFrom(bArchway, 'pod://client-acme/law/sla.md', b), isBoundary, 'a stored kind beats the archway default')
+    assert.throws(() => edgeFrom(bMagic, 'pod://shopify-docs/law/api/orders.md', b), isBoundary, 'org A registered magic-story as primary, org B did not')
+    assert.throws(
+      () => edgeFrom(bMagic, 'pod://shopify-docs/law/api/orders.md', { db, user: 'postgres', org: ORG_B }),
+      isBoundary,
+      'a superuser bypasses RLS, so only the trigger org_id predicate keeps org A kinds out'
+    )
+    assert.equal(scalar(`SELECT count(*) FROM kb.kb_pods WHERE kind = 'primary'`, b), '0')
+    assert.equal(scalar(`SELECT count(*) FROM kb.kb_edges`, b), '0')
   })
 
   it('kb.ingest_violation() and ingestViolation() agree on secrets, personal paths and clean text', () => {
@@ -106,13 +201,25 @@ describe('PG 18: pod:// boundary and ingestion guard', () => {
     for (const path of ['../etc/passwd', '/etc/passwd', 'a/./b.md', 'Policies/A.md', '.env', 'a//b.md']) {
       assert.throws(() => docIn('archway', path), isCheckViolation(), path)
     }
-    for (const slug of ['vendor-x', 'client-', 'Client-acme', 'personal-a_b']) {
+    const badPods = [
+      ...['Archway', '123', '-foo', 'foo-', 'foo--bar', 'client-', 'Client-acme', 'foo_bar', 'foo/bar', '', 'a'.repeat(65)].map(
+        (slug) => `(${lit(slug)}, 'shared', 'x', '', NULL)`
+      ),
+      `('ok-a', 'client', 'x', '', NULL)`,
+      `('ok-b', 'archway', 'x', '', NULL)`,
+      `('ok-c', 'shared', 'x', ${lit('d'.repeat(501))}, NULL)`,
+      `('ok-d', 'shared', 'x', '', ' ')`,
+      `('ok-e', 'shared', 'x', '', ${lit('g'.repeat(101))})`,
+    ]
+    for (const row of badPods) {
       assert.throws(
-        () => psql(`INSERT INTO kb.kb_pods (slug, title) VALUES (${lit(slug)}, 'x')`, { db, user: 'kb_owner', org: ORG_A }),
+        () => psql(`INSERT INTO kb.kb_pods (slug, kind, title, description, pod_group) VALUES ${row}`, owner),
         isCheckViolation(),
-        slug
+        row.slice(0, 40)
       )
     }
+    psql(`INSERT INTO kb.kb_pods (slug, kind, title, description, pod_group) VALUES ('vendor-x', 'shared', 'Vendor X', 'Docs', 'Vendors')`, owner)
+    assert.deepEqual(psql(`SELECT kind, description, pod_group FROM kb.kb_pods WHERE slug = 'vendor-x'`, as), [['shared', 'Docs', 'Vendors']])
   })
 
   it('enforces lifecycle/supersession, decline-code and breadcrumb invariants', () => {

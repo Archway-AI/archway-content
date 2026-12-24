@@ -30,7 +30,7 @@
           "items": {
             "type": "string",
             "maxLength": 64,
-            "pattern": "^(archway|client-[a-z0-9]+(-[a-z0-9]+)*|personal-[a-z0-9]+(-[a-z0-9]+)*)$"
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
           }
         },
         "types": {
@@ -81,7 +81,7 @@
               "uri": {
                 "type": "string",
                 "maxLength": 600,
-                "pattern": "^pod:\\/\\/(archway|client-[a-z0-9]+(-[a-z0-9]+)*|personal-[a-z0-9]+(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
+                "pattern": "^pod:\\/\\/([a-z][a-z0-9]*(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
               },
               "title": {
                 "type": "string"
@@ -203,7 +203,7 @@
             {
               "type": "string",
               "maxLength": 600,
-              "pattern": "^pod:\\/\\/(archway|client-[a-z0-9]+(-[a-z0-9]+)*|personal-[a-z0-9]+(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
+              "pattern": "^pod:\\/\\/([a-z][a-z0-9]*(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
             }
           ]
         },
@@ -232,7 +232,7 @@
         "uri": {
           "type": "string",
           "maxLength": 600,
-          "pattern": "^pod:\\/\\/(archway|client-[a-z0-9]+(-[a-z0-9]+)*|personal-[a-z0-9]+(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
+          "pattern": "^pod:\\/\\/([a-z][a-z0-9]*(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
         },
         "content_sha256": {
           "type": "string",
@@ -389,7 +389,7 @@
               "items": {
                 "type": "string",
                 "maxLength": 600,
-                "pattern": "^pod:\\/\\/(archway|client-[a-z0-9]+(-[a-z0-9]+)*|personal-[a-z0-9]+(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
+                "pattern": "^pod:\\/\\/([a-z][a-z0-9]*(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
               }
             }
           },
@@ -565,7 +565,7 @@
               "uri": {
                 "type": "string",
                 "maxLength": 600,
-                "pattern": "^pod:\\/\\/(archway|client-[a-z0-9]+(-[a-z0-9]+)*|personal-[a-z0-9]+(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
+                "pattern": "^pod:\\/\\/([a-z][a-z0-9]*(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
               },
               "breadcrumb": {
                 "type": "string"
@@ -676,7 +676,7 @@
             {
               "type": "string",
               "maxLength": 600,
-              "pattern": "^pod:\\/\\/(archway|client-[a-z0-9]+(-[a-z0-9]+)*|personal-[a-z0-9]+(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
+              "pattern": "^pod:\\/\\/([a-z][a-z0-9]*(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
             }
           ]
         },
@@ -702,7 +702,7 @@
           "items": {
             "type": "string",
             "maxLength": 600,
-            "pattern": "^pod:\\/\\/(archway|client-[a-z0-9]+(-[a-z0-9]+)*|personal-[a-z0-9]+(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
+            "pattern": "^pod:\\/\\/([a-z][a-z0-9]*(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
           }
         },
         "decline_code": {

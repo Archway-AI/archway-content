@@ -1,8 +1,9 @@
-import { parsePodUri, planIngest, type IngestRejectReason, type KbChunkDraft, type KbDocumentMeta } from '@archwayai/kb-contract'
+import { parsePodUri, planIngest, type IngestRejectReason, type KbChunkDraft, type KbDocumentMeta, type PodKinds } from '@archwayai/kb-contract'
 import { validateMdx } from '@archwayai/mdx-blocks'
 import { parse as parseYaml } from 'yaml'
 import { byteLength, forbiddenLink, podLinksIn, sha256Hex } from './guards.ts'
 import { withTenant, type KbPool, type OrgId, type Queryable } from './pg-session.ts'
+import { podKindsIn } from './pods.ts'
 
 export const DEFAULT_LAW_BUDGET_BYTES = 50 * 1024 * 1024
 
@@ -29,17 +30,19 @@ type Accepted = { sourceUri: string; pod: string; meta: KbDocumentMeta; chunks: 
 const SEALED_SEGMENT = /^(personal|private|identity|me)$/i
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/
 
+const SEALED: Reject = { reason: 'personal_path', detail: 'personal, private and identity paths are never indexed' }
+
 /** Maps a repository path to its pod:// URI, or rejects a path the indexer must never read. */
-function locate(path: string): { sourceUri: string } | Reject {
+function locate(path: string): { sourceUri: string; pod: string } | Reject {
   const segments = path.split('/')
-  if (segments.some((s) => SEALED_SEGMENT.test(s)) || segments[0].startsWith('personal-')) {
-    return { reason: 'personal_path', detail: 'personal, private and identity paths are never indexed' }
-  }
-  const uri = `pod://${path}`
-  return parsePodUri(uri).ok ? { sourceUri: uri } : { reason: 'malformed', detail: 'path is not <pod>/<law|evidence>/<lowercase path>' }
+  if (segments.some((s) => SEALED_SEGMENT.test(s)) || segments[0].startsWith('personal-')) return SEALED
+  const uri = parsePodUri(`pod://${path}`)
+  return uri.ok ? { sourceUri: `pod://${path}`, pod: uri.value.pod } : { reason: 'malformed', detail: 'path is not <pod>/<law|evidence>/<lowercase path>' }
 }
 
-async function plan(file: KbSourceFile, sourceUri: string): Promise<Accepted | Reject> {
+/** Plans one file against the org's registered pod kinds. */
+async function plan(file: KbSourceFile, sourceUri: string, pod: string, podKinds: PodKinds): Promise<Accepted | Reject> {
+  if (podKinds[pod] === 'personal') return SEALED
   const fm = FRONTMATTER.exec(file.source)
   if (!fm) return { reason: 'malformed', detail: 'missing YAML frontmatter' }
   let meta: unknown
@@ -49,14 +52,13 @@ async function plan(file: KbSourceFile, sourceUri: string): Promise<Accepted | R
     return { reason: 'malformed', detail: 'frontmatter is not valid YAML' }
   }
   const body = file.source.slice(fm[0].length)
-  const ingest = await planIngest({ sourceUri, meta, body }, { isQuarantined: () => false })
+  const ingest = await planIngest({ sourceUri, meta, body, podKinds }, { isQuarantined: () => false })
   if (ingest.kind === 'quarantine') return { reason: ingest.reason, detail: ingest.detail }
   if (ingest.kind !== 'accept') throw new Error('unreachable: the ledger is checked before planning')
   if (file.path.endsWith('.mdx') && !validateMdx(body).ok) return { reason: 'malformed', detail: 'body is not valid MDX' }
   const links = podLinksIn(body)
-  if (forbiddenLink(sourceUri, links)) return { reason: 'pod_boundary', detail: 'body links across a forbidden pod boundary' }
-  const uri = parsePodUri(sourceUri)
-  return { sourceUri, pod: uri.ok ? uri.value.pod : '', meta: ingest.document, chunks: ingest.chunks, links }
+  if (forbiddenLink(sourceUri, links, podKinds)) return { reason: 'pod_boundary', detail: 'body links across a forbidden pod boundary' }
+  return { sourceUri, pod, meta: ingest.document, chunks: ingest.chunks, links }
 }
 
 const UPSERT_DOCUMENT = `
@@ -179,7 +181,7 @@ async function indexOne(pool: KbPool, org: OrgId, file: KbSourceFile, budget: nu
       const seen = await tx.query('SELECT 1 FROM kb.kb_ingest_quarantine WHERE source_uri = $1 AND content_sha256 = $2', [sourceUri, sha])
       if (seen.rows.length > 0) return { path: file.path, status: 'skipped', reason: 'already_quarantined', content_sha256: sha } as const
       if (!('sourceUri' in located)) return located
-      const planned = await plan(file, sourceUri)
+      const planned = await plan(file, sourceUri, located.pod, await podKindsIn(tx))
       if (isReject(planned)) return planned
       const written = await write(tx, planned, sha, budget)
       if (isReject(written)) throw new Refused(written)

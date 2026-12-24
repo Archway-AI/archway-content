@@ -12,12 +12,14 @@ import {
   ingestViolation,
   parsePodUri,
   type Intent,
+  type PodKinds,
 } from '@archwayai/kb-contract'
 import { buildDecisionCard, gateWrite } from '@archwayai/cms-mcp'
 import { validateMdx } from '@archwayai/mdx-blocks'
 import type { z } from 'zod'
 import { byteLength, forbiddenLink, podLinksIn } from './guards.ts'
 import { lensParams, withTenant, type KbPool, type PrincipalLens, type Queryable, type TenantSession } from './pg-session.ts'
+import { podKindsIn } from './pods.ts'
 
 type Supplement = z.output<typeof KbSupplement>
 type SearchOutput = z.output<typeof KbSearchOutput>
@@ -264,12 +266,18 @@ const HOW_TO_APPROVE =
   'Review the proposed markdown, rationale and evidence. Re-invoke with confirm=true (and CMS_MCP_ALLOW_WRITES=1 enabled on the server) to file it as an open proposal. A human then accepts or declines it; kb_law_documents changes only on accept.'
 
 /** Why a proposal may not be filed at all, checked before the gate so a dry run reports it too. */
-function proposalViolation(input: ProposeInput, targetUri: string | null, targetPath: string | null, lens: PrincipalLens): string | null {
+function proposalViolation(
+  input: ProposeInput,
+  targetUri: string | null,
+  targetPath: string | null,
+  lens: PrincipalLens,
+  kinds: PodKinds
+): string | null {
   const verdict = ingestViolation([input.title ?? '', input.proposed_markdown, input.rationale].join('\n'))
   if (verdict) return `${verdict}: the proposal text contains a ${verdict === 'raw_secret' ? 'secret' : 'home-directory path'}`
   const links = [...input.evidence_refs, ...podLinksIn(input.proposed_markdown)]
   const crossing = targetUri
-    ? forbiddenLink(targetUri, links)
+    ? forbiddenLink(targetUri, links, kinds)
     : (links.find((l) => {
         const uri = parsePodUri(l)
         return !uri.ok || !lens.pods.includes(uri.value.pod)
@@ -412,7 +420,7 @@ export function createKbTools(deps: KbFacadeDeps) {
         const target = input.target ? await findDocument(tx, lens, input.target, now().toISOString()) : null
         if (input.target && !target) return NOT_FOUND
         const targetUri = target ? uriOf(target as { slug: string; lane: string; path: string }) : null
-        const violation = proposalViolation(input, targetUri, target?.path ?? null, lens)
+        const violation = proposalViolation(input, targetUri, target?.path ?? null, lens, await podKindsIn(tx))
         if (violation) return { ok: false, error: { code: 'rejected', message: violation } }
 
         const card = buildDecisionCard({
