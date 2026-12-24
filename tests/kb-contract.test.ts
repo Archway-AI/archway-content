@@ -256,6 +256,26 @@ describe('kb-contract: generated JSON artifacts', () => {
     }
   })
 
+  it('carries the two-key gate, decline code, content hash and Layer 2/3 supplements', () => {
+    const tools = artifacts['mcp-tools.json'] as Array<Record<string, any>>
+    const tool = (name: string) => tools.find((t) => t.name === name)!
+    const propose = tool('kb_propose_update')
+    assert.equal(propose.inputSchema.properties.confirm.type, 'boolean')
+    assert.deepEqual(propose.inputSchema.properties.decline_code.enum, [...DECLINE_CODES])
+    assert.deepEqual(propose.outputSchema.properties.gate.enum, ['written', 'proposal_required', 'writes_disabled'])
+    assert.ok(tool('kb_read').outputSchema.required.includes('content_sha256'))
+    for (const name of ['kb_search', 'kb_context']) assert.ok(tool(name).outputSchema.required.includes('supplements'), name)
+    assert.deepEqual(
+      tools.map((t) => [t.name, t.annotations.readOnlyHint, t.annotations.destructiveHint, t.annotations.idempotentHint]),
+      [
+        ['kb_search', true, false, true],
+        ['kb_read', true, false, true],
+        ['kb_context', true, false, true],
+        ['kb_propose_update', false, false, false],
+      ]
+    )
+  })
+
   it('OpenAPI 3.1 document covers every Keystone Studio route with resolvable refs', () => {
     const doc = artifacts['openapi-kb-v1.json'] as Record<string, any>
     assert.equal(doc.openapi, '3.1.0')
