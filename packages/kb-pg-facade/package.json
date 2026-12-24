@@ -1,0 +1,33 @@
+{
+  "name": "@archwayai/kb-pg-facade",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PostgreSQL 18 facade for archway.kb.v1: tenant sessions under FORCE RLS, the merge-to-main indexer, and the four kb_* MCP tools.",
+  "author": "Archway AI",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@archwayai/cms-mcp": "workspace:^",
+    "@archwayai/kb-contract": "workspace:^",
+    "@archwayai/mdx-blocks": "workspace:^",
+    "pg": "^8.23.1",
+    "yaml": "^2.8.4",
+    "zod": "^4.1.11"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.23.1",
+    "typescript": "^5.9.2"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  }
+}
