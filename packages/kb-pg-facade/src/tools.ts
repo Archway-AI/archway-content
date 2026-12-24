@@ -51,13 +51,16 @@ export interface Layer23Provider {
 
 export interface KbFacadeDeps {
   pool: KbPool
-  /** First key of the two-key write gate; hosts pass `allowWritesFromEnv()`. */
-  allowWrites: boolean
+  /** The host can turn writes off. It cannot turn them on without CMS_MCP_ALLOW_WRITES=1. */
+  allowWrites?: boolean
+  /** Where CMS_MCP_ALLOW_WRITES is read; defaults to process.env. */
+  env?: Readonly<Record<string, string | undefined>>
   layer23?: Layer23Provider
   now?: () => Date
 }
 
-export const allowWritesFromEnv = (env: NodeJS.ProcessEnv = process.env): boolean => env.CMS_MCP_ALLOW_WRITES === '1'
+export const allowWritesFromEnv = (env: Readonly<Record<string, string | undefined>> = process.env): boolean =>
+  env.CMS_MCP_ALLOW_WRITES === '1'
 
 export const MAX_CHUNKS_PER_DOCUMENT = 2
 /** kb_context output, serialized, stays strictly under this many bytes. */
@@ -85,19 +88,31 @@ const loggable = (text: string) => (ingestViolation(text) ? '[redacted]' : text)
 
 // ---- Layer 2/3 supplements ----
 
-const RECEIPTS_HEADER = /^\s*Tool receipts:/i
+const RECEIPTS_MARKER = /tool receipts\s*:/i
+const RECEIPTS_HEADING = /^\s{0,3}#{1,6}\s+tool receipts\b/i
+const HEADING = /^\s{0,3}#{1,6}\s/
 const RAW_STREAM = /^\s*(\[(stdout|stderr)\]|(stdout|stderr)\s*:)/i
 
-/** Drops a `Tool receipts:` block (up to the next blank line) and raw stdout/stderr lines. */
+/**
+ * Drops raw stdout/stderr lines and every `Tool receipts` block. A block
+ * starts at a `Tool receipts:` marker anywhere in a line (the text before it
+ * is kept) or at a `Tool receipts` heading, and runs, blank lines included,
+ * to the next other heading or the end of the text.
+ */
 export function stripReceipts(text: string): string {
   const kept: string[] = []
   let inReceipts = false
   for (const line of text.split(/\r?\n/)) {
-    if (RECEIPTS_HEADER.test(line)) inReceipts = true
-    else if (inReceipts && line.trim() === '') {
+    const marker = RECEIPTS_MARKER.exec(line)
+    if (marker || RECEIPTS_HEADING.test(line)) {
+      const before = marker ? line.slice(0, marker.index).trimEnd() : ''
+      if (!inReceipts && before && !RAW_STREAM.test(before)) kept.push(before)
+      inReceipts = true
+    } else if (inReceipts && !HEADING.test(line)) continue
+    else {
       inReceipts = false
-      kept.push(line)
-    } else if (!inReceipts && !RAW_STREAM.test(line)) kept.push(line)
+      if (!RAW_STREAM.test(line)) kept.push(line)
+    }
   }
   return kept.join('\n').trim()
 }
@@ -138,14 +153,17 @@ interface SearchRow {
   slug: string
 }
 
-// kb.search_chunks() ranks ids under the lens's clearance and scopes; the
-// lateral lookup reads text through RLS and re-checks the whole lens, pods
-// included. LATERAL with LIMIT 1 (c.id is the key) keeps it to one
-// primary-key probe per hit; a plain or flattened join trusts the
-// function's default 1000-row estimate and hashes every chunk in the org.
+// kb.search_chunks() ranks ids under the lens's clearance, scopes, pods and
+// types, so those filters apply before its top 50. The pod slugs resolve to
+// ids through RLS; no match is an empty array, never NULL (NULL means any pod).
+// The lateral lookup reads text through RLS and re-checks the whole lens.
+// LATERAL with LIMIT 1 (c.id is the key) keeps it to one primary-key probe
+// per hit; a plain or flattened join trusts the function's default 1000-row
+// estimate and hashes every chunk in the org.
 const SEARCH_SQL = `
 SELECT s.chunk_id, s.document_id, s.rrf::float8 AS score, x.*
-FROM kb.search_chunks($1, $2, $3::timestamptz, $4, $5::text[], ${SEARCH_POOL}) AS s
+FROM kb.search_chunks($1, $2, $3::timestamptz, $4, $5::text[], ${SEARCH_POOL},
+  (SELECT coalesce(array_agg(id), '{}') FROM kb.kb_pods WHERE slug = ANY ($6::text[])), $8::text[]) AS s
 CROSS JOIN LATERAL (
   SELECT c.breadcrumb, c.anchor, c.body, d.title, d.lane, d.lifecycle, d.path, p.slug
   FROM kb.kb_law_chunks c
@@ -167,6 +185,7 @@ async function searchChunks(
   const { rows } = await tx.query(SEARCH_SQL, [q.query, q.intent, q.as_of, lens.max_clearance, scopes, q.pods, clearances, q.types ?? null])
   const perDoc = new Map<string, number>()
   return (rows as SearchRow[]).filter((r) => {
+    if (ingestViolation([r.title, r.breadcrumb, r.body].join('\n'))) return false
     const n = perDoc.get(r.document_id) ?? 0
     perDoc.set(r.document_id, n + 1)
     return n < MAX_CHUNKS_PER_DOCUMENT
@@ -262,6 +281,7 @@ function proposalViolation(input: ProposeInput, targetUri: string | null, target
 
 export function createKbTools(deps: KbFacadeDeps) {
   const now = deps.now ?? (() => new Date())
+  const allowWrites = allowWritesFromEnv(deps.env) && deps.allowWrites !== false
 
   return {
     async kb_search(session: TenantSession, raw: unknown): Promise<ToolResult<SearchOutput>> {
@@ -346,7 +366,9 @@ export function createKbTools(deps: KbFacadeDeps) {
           const governing =
             contracts.length + symbols.length === 0
               ? []
-              : (await tx.query(GOVERNING_SQL, [contracts, input.intent, symbols, pods, clearances, scopes, as_of])).rows
+              : (await tx.query(GOVERNING_SQL, [contracts, input.intent, symbols, pods, clearances, scopes, as_of])).rows.filter(
+                  (g) => !ingestViolation([g.breadcrumb, g.body].join('\n'))
+                )
           const searched = await searchChunks(tx, lens, { query: input.task, intent: input.intent, as_of, pods })
           const seen = new Set<string>()
           const candidates: ContextItem[] = []
@@ -404,7 +426,7 @@ export function createKbTools(deps: KbFacadeDeps) {
           payload: { ...input, rationale, ...(decline_code ? { decline_code } : {}) },
           how_to_approve: HOW_TO_APPROVE,
         })
-        const gated = gateWrite(confirm, deps.allowWrites, card)
+        const gated = gateWrite(confirm, allowWrites, card)
         if (gated) {
           return ok(
             KbProposeUpdateOutput.parse({

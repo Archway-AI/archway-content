@@ -34,11 +34,11 @@ GRANT SELECT, INSERT ON kb.kb_ingest_quarantine, kb.kb_retrieval_events, kb.kb_h
 ALTER ROLE kb_search NOLOGIN NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;
 GRANT USAGE ON SCHEMA kb TO kb_search;
 GRANT EXECUTE ON FUNCTION kb.current_org_id() TO kb_search;
-GRANT SELECT (id, org_id, lifecycle, lane, scope, clearance, valid_from, valid_until) ON kb.kb_law_documents TO kb_search;
+GRANT SELECT (id, org_id, pod_id, type, lifecycle, lane, scope, clearance, valid_from, valid_until) ON kb.kb_law_documents TO kb_search;
 GRANT SELECT (id, org_id, document_id, breadcrumb, tsv) ON kb.kb_law_chunks TO kb_search;
-ALTER FUNCTION kb.search_chunks(text, text, timestamptz, text, text[], integer) OWNER TO kb_search;
-REVOKE ALL ON FUNCTION kb.search_chunks(text, text, timestamptz, text, text[], integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION kb.search_chunks(text, text, timestamptz, text, text[], integer) TO kb_app;
+ALTER FUNCTION kb.search_chunks(text, text, timestamptz, text, text[], integer, uuid[], text[]) OWNER TO kb_search;
+REVOKE ALL ON FUNCTION kb.search_chunks(text, text, timestamptz, text, text[], integer, uuid[], text[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION kb.search_chunks(text, text, timestamptz, text, text[], integer, uuid[], text[]) TO kb_app;
 
 -- Defense in depth: the kb runtime needs no temporary objects. Every kb
 -- function already pins search_path = pg_catalog, pg_temp, so pg_temp objects
