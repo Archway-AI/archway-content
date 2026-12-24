@@ -109,7 +109,7 @@ function strAttr(name: string, value: string): MdxJsxAttribute {
 }
 
 function numericAttr(name: string, value: string): MdxJsxAttribute {
-  if (/^\d+$/.test(value)) {
+  if (/^[1-9]\d{0,4}$/.test(value)) {
     const expr: MdxJsxAttributeValueExpression = {
       type: 'mdxJsxAttributeValueExpression',
       value,

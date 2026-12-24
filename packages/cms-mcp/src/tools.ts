@@ -40,7 +40,36 @@ import {
   type GitHubAppConfig,
 } from '@archwayai/cms-core/github-app-token'
 import type { GitHubContentWriterConfig } from '@archwayai/cms-core/content-writer'
-import { blocksToMdx, parseMdxToBlocks, validateMdx, type VBlock } from '@archwayai/mdx-blocks'
+import {
+  applyLocksToPageAst,
+  blocksToMdx,
+  pageAstToVBlocks,
+  parseMdxToBlocks,
+  projectPageAstToVBlocks,
+  vBlocksToPageAst,
+  validateMdx,
+  type ArchwayPageDocumentV1,
+  type NodeLockPolicy,
+  type PageAstProjectionIssue,
+  type PageAstProjectionWarningCode,
+  type VBlock,
+} from '@archwayai/mdx-blocks'
+import {
+  DEFAULT_COPY_EDITABLE_PROPS,
+  applyEditorialAstPatch,
+  buildEditorialComponentManifest,
+  getCmsSkills,
+  lintEditorialPageDocument,
+  normalizeEditorialPageKey,
+  normalizeEditorialPageSlug,
+  validateAstPatchRequest,
+  validateBrandKit,
+  validateEditorialPageDocument,
+  validateNodeLockPolicy,
+  type ArchwayBrandKitV1,
+  type AstPatchRequest,
+  type EditorialLintIssue,
+} from './block-ast.ts'
 import { buildDecisionCard, gateWrite } from './decision.ts'
 import {
   HERO_PROVIDERS,
@@ -64,11 +93,13 @@ import {
   ContentConfigError,
   FORBIDDEN_OBJECT_KEYS,
   applyRepoConfigV1,
+  canonicalJsonStringify,
   diffContentConfigV1,
   exportRepoConfigV1,
   hasControlChar,
   hasLoneSurrogate,
   mergeContentConfigOverlay,
+  sha256Hex,
   validateContentConfigV1,
   type ContentConfigApplyReceipt,
 } from './config-v1.ts'
@@ -2102,6 +2133,688 @@ export function createCmsTools(): Map<string, CmsToolDefinition<any>> {
 
         const gated = gateWrite(args.confirm, ctx.allowWrites, card, CONFIG_WRITES_DISABLED_MESSAGE)
         return gated ?? { status: 'proposal_required', decision_card: card }
+      },
+    },
+
+    // 16. cms_manifest_get (Read-only editorial Block AST component manifest + Brand Kit)
+    {
+      name: 'cms_manifest_get',
+      description:
+        'Return the editorial archway-component-manifest/1 catalog of versioned MDX/Block AST components, variants, slots, props schemas, and default archway-brand-kit/1 tokens. Strictly read-only.',
+      annotations: READ_ONLY,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          siteId: {
+            type: 'string',
+            description: 'Optional site or repository identifier (default "archway-content").',
+          },
+          themeId: {
+            type: 'string',
+            description: 'Optional theme identifier.',
+          },
+          brandKit: {
+            type: 'object',
+            description: 'Optional archway-brand-kit/1 override.',
+          },
+        },
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(raw, new Set(['siteId', 'themeId', 'brandKit']), issues)
+        const siteId = optString(raw, 'siteId', issues)
+        const themeId = optString(raw, 'themeId', issues)
+        let brandKit: ArchwayBrandKitV1 | undefined
+        if (Object.hasOwn(raw, 'brandKit') && raw.brandKit !== undefined) {
+          const bk = validateBrandKit(raw.brandKit, 'brandKit')
+          if (!bk.ok) {
+            for (const err of bk.errors) issues.push(`${err.path}: ${err.message}`)
+          } else {
+            brandKit = bk.value
+          }
+        }
+        return issues.length ? { ok: false, issues } : { ok: true, data: { siteId, themeId, brandKit } }
+      },
+      async execute(args: { siteId?: string; themeId?: string; brandKit?: ArchwayBrandKitV1 }) {
+        const manifest = buildEditorialComponentManifest({
+          ...(args.siteId !== undefined ? { siteId: args.siteId } : {}),
+          ...(args.themeId !== undefined ? { themeId: args.themeId } : {}),
+          ...(args.brandKit !== undefined ? { brandKit: args.brandKit } : {}),
+        })
+        return {
+          ok: true,
+          manifest,
+        }
+      },
+    },
+
+    // 17. cms_skills_get (Read-only progressive-disclosure live SKILL.md registry)
+    {
+      name: 'cms_skills_get',
+      description:
+        'List available Archway Content authoring & Block AST skills when name is omitted, or return the full embedded SKILL.md guide for the named skill. Strictly read-only.',
+      annotations: READ_ONLY,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          name: {
+            type: 'string',
+            description: 'Optional skill name slug. Omit to list all available skills.',
+          },
+        },
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(raw, new Set(['name']), issues)
+        const name = optString(raw, 'name', issues)
+        if (name !== undefined && !/^[a-z][a-z0-9_-]{0,63}$/.test(name)) {
+          issues.push('name: must be a lowercase skill slug matching ^[a-z][a-z0-9_-]{0,63}$')
+        }
+        return issues.length ? { ok: false, issues } : { ok: true, data: { name } }
+      },
+      async execute(args: { name?: string }) {
+        return getCmsSkills(args.name)
+      },
+    },
+
+    // 18. cms_document_patch_dry_run (Read-only in-memory surgical AST patch + preflight lint)
+    {
+      name: 'cms_document_patch_dry_run',
+      description:
+        'Dry-run surgical archway-ast-patch/1 operations in memory against an existing document (type + slug) or inline mdx / pageAst, enforce fail-closed locks and optional source SHA-256 CAS, validate lossless MDX projection and validateMdx, and run WCAG/accessibility/URL/secret editorial preflight lint separating preexistingIssues vs newIssues with ZERO disk writes.',
+      annotations: READ_ONLY,
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['patch'],
+        properties: {
+          type: {
+            type: 'string',
+            description: 'Content type name when loading an existing document (alias: collection).',
+          },
+          collection: {
+            type: 'string',
+            description: 'Alias for type when loading an existing document.',
+          },
+          slug: {
+            type: 'string',
+            description: 'Document slug when loading an existing document by type + slug.',
+          },
+          mdx: {
+            type: 'string',
+            description: 'Inline MDX body to project to archway-page-block/1 and patch in memory.',
+          },
+          pageAst: {
+            type: 'object',
+            description: 'Inline archway-page-block/1 editorial document to patch in memory.',
+          },
+          pageKey: {
+            type: 'string',
+            description: 'Optional pageKey override when projecting inline mdx.',
+          },
+          title: {
+            type: 'string',
+            description: 'Optional title metadata when projecting inline mdx.',
+          },
+          description: {
+            type: 'string',
+            description: 'Optional description metadata when projecting inline mdx.',
+          },
+          sectionLocks: {
+            type: 'object',
+            description:
+              'Optional map of sectionId -> NodeLockPolicy. Merged monotonically onto existing locks (strictest mode wins, intersecting editableProps on copy_only) and fails closed with unknown_lock_target on unmatched keys.',
+          },
+          blockLocks: {
+            type: 'object',
+            description:
+              'Optional map of blockId -> NodeLockPolicy. Merged monotonically onto existing locks (strictest mode wins, intersecting editableProps on copy_only) and fails closed with unknown_lock_target on unmatched keys.',
+          },
+          currentRevision: {
+            type: 'integer',
+            minimum: 0,
+            description: 'Current document revision for optimistic CAS check against patch.expectedRevision (default 0).',
+          },
+          expectedSourceSha256: {
+            type: 'string',
+            description:
+              'Optional expected 64-hex SHA-256 of the source MDX body or canonical pageAst. Fails closed with source_sha256_mismatch if mismatched.',
+          },
+          brandKit: {
+            type: 'object',
+            description: 'Optional archway-brand-kit/1 override for contrast lint.',
+          },
+          patch: {
+            type: 'object',
+            description: 'Surgical archway-ast-patch/1 request with ops[] and optional expectedRevision.',
+          },
+        },
+      },
+      validate(raw) {
+        if (!isPlainObject(raw)) return { ok: false, issues: ['arguments: expected object'] }
+        const issues: string[] = []
+        rejectUnknownKeys(
+          raw,
+          new Set([
+            'type',
+            'collection',
+            'slug',
+            'mdx',
+            'pageAst',
+            'pageKey',
+            'title',
+            'description',
+            'sectionLocks',
+            'blockLocks',
+            'currentRevision',
+            'expectedSourceSha256',
+            'brandKit',
+            'patch',
+          ]),
+          issues
+        )
+        const typeArg = optString(raw, 'type', issues)
+        const collectionArg = optString(raw, 'collection', issues)
+        if (typeArg !== undefined && collectionArg !== undefined && typeArg !== collectionArg) {
+          issues.push('type/collection: conflicting values provided')
+        }
+        const docType = typeArg ?? collectionArg
+        const slug = optString(raw, 'slug', issues)
+        const mdx = optString(raw, 'mdx', issues, { allowEmpty: true })
+        const hasPageAst = Object.hasOwn(raw, 'pageAst') && raw.pageAst !== undefined
+        const hasLoadedRef = docType !== undefined || slug !== undefined
+
+        const sourceCount =
+          (hasLoadedRef ? 1 : 0) + (mdx !== undefined ? 1 : 0) + (hasPageAst ? 1 : 0)
+        if (sourceCount === 0) {
+          issues.push('source: provide exactly one of (type + slug), mdx, or pageAst')
+        } else if (sourceCount > 1) {
+          issues.push('source: provide only one of (type + slug), mdx, or pageAst')
+        }
+        if (hasLoadedRef && (!docType || !slug)) {
+          issues.push('type/slug: both type and slug are required when loading an existing document')
+        }
+
+        let pageAst: ArchwayPageDocumentV1 | undefined
+        if (hasPageAst) {
+          const checkedDoc = validateEditorialPageDocument(raw.pageAst, 'pageAst')
+          if (!checkedDoc.ok) {
+            for (const err of checkedDoc.errors) issues.push(`${err.path}: ${err.message}`)
+          } else {
+            pageAst = checkedDoc.value
+          }
+        }
+
+        const pageKey = optString(raw, 'pageKey', issues)
+        const title = optString(raw, 'title', issues)
+        const description = optString(raw, 'description', issues, { allowEmpty: true })
+        const currentRevision = optNumber(raw, 'currentRevision', issues, { integer: true, min: 0 })
+        const expectedSourceSha256 = optString(raw, 'expectedSourceSha256', issues)
+
+        const parseLockMap = (
+          key: 'sectionLocks' | 'blockLocks'
+        ): Record<string, NodeLockPolicy> | undefined => {
+          if (!Object.hasOwn(raw, key) || raw[key] === undefined) return undefined
+          const val = raw[key]
+          if (!isPlainObject(val)) {
+            issues.push(`${key}: expected plain object map of nodeId -> NodeLockPolicy`)
+            return undefined
+          }
+          const out: Record<string, NodeLockPolicy> = {}
+          for (const [nodeId, policy] of Object.entries(val)) {
+            const checked = validateNodeLockPolicy(policy, `${key}.${nodeId}`)
+            if (!checked.ok) {
+              for (const err of checked.errors) issues.push(`${err.path}: ${err.message}`)
+            } else {
+              out[nodeId] = checked.value
+            }
+          }
+          return out
+        }
+
+        const sectionLocks = parseLockMap('sectionLocks')
+        const blockLocks = parseLockMap('blockLocks')
+
+        let brandKit: ArchwayBrandKitV1 | undefined
+        if (Object.hasOwn(raw, 'brandKit') && raw.brandKit !== undefined) {
+          const bk = validateBrandKit(raw.brandKit, 'brandKit')
+          if (!bk.ok) {
+            for (const err of bk.errors) issues.push(`${err.path}: ${err.message}`)
+          } else {
+            brandKit = bk.value
+          }
+        }
+
+        let patch: AstPatchRequest | undefined
+        if (!Object.hasOwn(raw, 'patch') || raw.patch === undefined) {
+          issues.push('patch: expected archway-ast-patch/1 object')
+        } else {
+          const checkedPatch = validateAstPatchRequest(raw.patch, 'patch')
+          if (!checkedPatch.ok) {
+            for (const err of checkedPatch.errors) issues.push(`${err.path}: ${err.message}`)
+          } else {
+            patch = checkedPatch.value
+          }
+        }
+
+        return issues.length || !patch
+          ? { ok: false, issues }
+          : {
+              ok: true,
+              data: {
+                type: docType,
+                slug,
+                mdx,
+                pageAst,
+                pageKey,
+                title,
+                description,
+                sectionLocks,
+                blockLocks,
+                currentRevision,
+                expectedSourceSha256,
+                brandKit,
+                patch,
+              },
+            }
+      },
+      async execute(
+        args: {
+          type?: string
+          slug?: string
+          mdx?: string
+          pageAst?: ArchwayPageDocumentV1
+          pageKey?: string
+          title?: string
+          description?: string
+          sectionLocks?: Record<string, NodeLockPolicy>
+          blockLocks?: Record<string, NodeLockPolicy>
+          currentRevision?: number
+          expectedSourceSha256?: string
+          brandKit?: ArchwayBrandKitV1
+          patch: AstPatchRequest
+        },
+        ctx
+      ) {
+        const issueFingerprint = (issue: EditorialLintIssue): string => {
+          if (issue.nodeIds.length > 0) {
+            const normPath = (issue.path ?? '').replace(/\[\d+\]/g, '[]')
+            return `${issue.severity}\0${issue.code}\0${issue.nodeIds.join(',')}\0${normPath}\0${issue.message}`
+          }
+          return `${issue.severity}\0${issue.code}\0${issue.path ?? ''}\0${issue.message}`
+        }
+
+        const dedupeIssues = (list: readonly EditorialLintIssue[]): EditorialLintIssue[] => {
+          const seen = new Set<string>()
+          const out: EditorialLintIssue[] = []
+          for (const item of list) {
+            const key = `${item.severity}\0${item.code}\0${item.nodeIds.join(',')}\0${item.path ?? ''}\0${item.message}`
+            if (!seen.has(key)) {
+              seen.add(key)
+              out.push(item)
+            }
+          }
+          return out
+        }
+
+        const evaluateDocument = (
+          doc: ArchwayPageDocumentV1,
+          manifest: ReturnType<typeof buildEditorialComponentManifest>,
+          extraWarnings: readonly PageAstProjectionIssue<PageAstProjectionWarningCode>[] = []
+        ) => {
+          const projection = projectPageAstToVBlocks(doc)
+          const mdxPreview = blocksToMdx(projection.blocks)
+          const mdxValidation = validateMdx(mdxPreview)
+          const lint = lintEditorialPageDocument(doc, {
+            manifest,
+            ...(args.brandKit !== undefined ? { brandKit: args.brandKit } : {}),
+            mdxPreview,
+            mdxValidation,
+          })
+          const projectionIssues: EditorialLintIssue[] = [
+            ...projection.errors.map((err) => ({
+              severity: 'error' as const,
+              code: err.code,
+              nodeIds: err.nodeIds,
+              path: err.path,
+              message: err.message,
+            })),
+            ...projection.warnings.map((warn) => ({
+              severity: 'warning' as const,
+              code: warn.code,
+              nodeIds: warn.nodeIds,
+              path: warn.path,
+              message: warn.message,
+            })),
+            ...extraWarnings.map((warn) => ({
+              severity: 'warning' as const,
+              code: warn.code,
+              nodeIds: warn.nodeIds,
+              path: warn.path,
+              message: warn.message,
+            })),
+          ]
+          const allIssues = dedupeIssues([...lint.issues, ...projectionIssues])
+          const valid =
+            mdxValidation.ok &&
+            lint.ok &&
+            projection.errors.length === 0 &&
+            allIssues.every((i) => i.severity !== 'error')
+          return {
+            valid,
+            issues: allIssues,
+            stats: lint.stats,
+            mdxValidation,
+            mdxPreview,
+          }
+        }
+
+        let baseAst: ArchwayPageDocumentV1
+        let sourceSha256: string
+        let rawSourceMdxPreview: string | undefined
+
+        if (args.pageAst !== undefined) {
+          sourceSha256 = sha256Hex(canonicalJsonStringify(args.pageAst))
+          baseAst = args.pageAst
+        } else if (args.mdx !== undefined) {
+          sourceSha256 = sha256Hex(args.mdx)
+          rawSourceMdxPreview = args.mdx
+          if (args.expectedSourceSha256 !== undefined && args.expectedSourceSha256 !== sourceSha256) {
+            const mismatchIssue: EditorialLintIssue = {
+              severity: 'error',
+              code: 'source_sha256_mismatch',
+              nodeIds: [],
+              path: 'expectedSourceSha256',
+              message: `Source SHA-256 mismatch: expected ${args.expectedSourceSha256}, actual source SHA-256 is ${sourceSha256}.`,
+            }
+            return {
+              ok: false,
+              valid: false,
+              error: 'source_sha256_mismatch',
+              sourceSha256,
+              expectedSourceSha256: args.expectedSourceSha256,
+              nextRevision: null,
+              diff: [],
+              issues: [mismatchIssue],
+              preexistingIssues: [],
+              newIssues: [mismatchIssue],
+              mdxValidation: validateMdx(args.mdx),
+              mdxPreview: args.mdx,
+            }
+          }
+          const srcCheck = validateMdx(args.mdx)
+          if (!srcCheck.ok) {
+            const srcIssues: EditorialLintIssue[] = (srcCheck.errors ?? ['Invalid MDX syntax']).map(
+              (msg) => ({
+                severity: 'error' as const,
+                code: 'invalid_mdx',
+                nodeIds: [] as string[],
+                path: 'mdx',
+                message: msg,
+              })
+            )
+            return {
+              ok: false,
+              valid: false,
+              status: 'invalid_mdx',
+              sourceSha256,
+              nextRevision: null,
+              diff: [],
+              issues: srcIssues,
+              preexistingIssues: srcIssues,
+              newIssues: [],
+              mdxValidation: srcCheck,
+              mdxPreview: args.mdx,
+            }
+          }
+          const blocks = parseMdxToBlocks(args.mdx)
+          const resolvedSlug = normalizeEditorialPageSlug(args.slug, '/inline-editorial')
+          const resolvedKey = args.pageKey ?? normalizeEditorialPageKey('inline', resolvedSlug)
+          baseAst = vBlocksToPageAst(blocks, {
+            pageKey: resolvedKey,
+            slug: resolvedSlug,
+            title: args.title ?? 'Untitled Document',
+            ...(args.description !== undefined ? { description: args.description } : {}),
+          })
+        } else {
+          const docType = args.type!
+          const docSlug = args.slug!
+          resolveContentType(ctx.contentTypes, docType)
+          const reader = await makeReader(ctx)
+          const doc = await reader.getDocumentBySlug(docType, docSlug)
+          if (!doc) {
+            return {
+              ok: false,
+              valid: false,
+              status: 'not_found',
+              message: `Document not found in "${docType}" for slug "${docSlug}".`,
+              nextRevision: null,
+              diff: [],
+              issues: [],
+              preexistingIssues: [],
+              newIssues: [],
+              mdxValidation: { ok: false, errors: ['Document not found'] },
+              mdxPreview: '',
+            }
+          }
+          sourceSha256 = sha256Hex(doc.body)
+          rawSourceMdxPreview = doc.body
+          if (args.expectedSourceSha256 !== undefined && args.expectedSourceSha256 !== sourceSha256) {
+            const mismatchIssue: EditorialLintIssue = {
+              severity: 'error',
+              code: 'source_sha256_mismatch',
+              nodeIds: [],
+              path: 'expectedSourceSha256',
+              message: `Source SHA-256 mismatch: expected ${args.expectedSourceSha256}, actual source SHA-256 is ${sourceSha256}.`,
+            }
+            return {
+              ok: false,
+              valid: false,
+              error: 'source_sha256_mismatch',
+              sourceSha256,
+              expectedSourceSha256: args.expectedSourceSha256,
+              nextRevision: null,
+              diff: [],
+              issues: [mismatchIssue],
+              preexistingIssues: [],
+              newIssues: [mismatchIssue],
+              mdxValidation: validateMdx(doc.body),
+              mdxPreview: doc.body,
+            }
+          }
+          const srcCheck = validateMdx(doc.body)
+          if (!srcCheck.ok) {
+            const srcIssues: EditorialLintIssue[] = (srcCheck.errors ?? ['Invalid MDX syntax']).map(
+              (msg) => ({
+                severity: 'error' as const,
+                code: 'invalid_mdx',
+                nodeIds: [] as string[],
+                path: 'mdx',
+                message: msg,
+              })
+            )
+            return {
+              ok: false,
+              valid: false,
+              status: 'invalid_mdx',
+              sourceSha256,
+              nextRevision: null,
+              diff: [],
+              issues: srcIssues,
+              preexistingIssues: srcIssues,
+              newIssues: [],
+              mdxValidation: srcCheck,
+              mdxPreview: doc.body,
+            }
+          }
+          const blocks = parseMdxToBlocks(doc.body)
+          const resolvedSlug = normalizeEditorialPageSlug(doc.permalink, doc.slug)
+          baseAst = vBlocksToPageAst(blocks, {
+            pageKey: args.pageKey ?? normalizeEditorialPageKey(docType, doc.slug),
+            slug: resolvedSlug,
+            title: doc.title,
+            ...(doc.description ? { description: doc.description } : {}),
+          })
+        }
+
+        // Enforce expectedSourceSha256 for pageAst path too (before merging locks or patching).
+        if (args.expectedSourceSha256 !== undefined && args.expectedSourceSha256 !== sourceSha256) {
+          const previewMdx = rawSourceMdxPreview ?? blocksToMdx(pageAstToVBlocks(baseAst))
+          const mismatchIssue: EditorialLintIssue = {
+            severity: 'error',
+            code: 'source_sha256_mismatch',
+            nodeIds: [],
+            path: 'expectedSourceSha256',
+            message: `Source SHA-256 mismatch: expected ${args.expectedSourceSha256}, actual source SHA-256 is ${sourceSha256}.`,
+          }
+          return {
+            ok: false,
+            valid: false,
+            error: 'source_sha256_mismatch',
+            sourceSha256,
+            expectedSourceSha256: args.expectedSourceSha256,
+            nextRevision: null,
+            diff: [],
+            issues: [mismatchIssue],
+            preexistingIssues: [],
+            newIssues: [mismatchIssue],
+            mdxValidation: validateMdx(previewMdx),
+            mdxPreview: previewMdx,
+          }
+        }
+
+        // Merge sectionLocks / blockLocks monotonically onto baseAst (including pageAst!)
+        // and fail closed if any key matches no section or block in the document.
+        const lockedResult = applyLocksToPageAst(baseAst, {
+          ...(args.sectionLocks !== undefined ? { sectionLocks: args.sectionLocks } : {}),
+          ...(args.blockLocks !== undefined ? { blockLocks: args.blockLocks } : {}),
+          defaultCopyEditableProps: DEFAULT_COPY_EDITABLE_PROPS,
+        })
+        if (!lockedResult.ok) {
+          const previewMdx = rawSourceMdxPreview ?? blocksToMdx(pageAstToVBlocks(baseAst))
+          const lockIssues: EditorialLintIssue[] = [
+            ...lockedResult.unknownSectionIds.map((id) => ({
+              severity: 'error' as const,
+              code: 'unknown_lock_target',
+              nodeIds: [id],
+              path: `sectionLocks.${id}`,
+              message: `Unknown section lock target "${id}" does not match any section in document.`,
+            })),
+            ...lockedResult.unknownBlockIds.map((id) => ({
+              severity: 'error' as const,
+              code: 'unknown_lock_target',
+              nodeIds: [id],
+              path: `blockLocks.${id}`,
+              message: `Unknown block lock target "${id}" does not match any block in document.`,
+            })),
+          ]
+          return {
+            ok: false,
+            valid: false,
+            error: 'unknown_lock_target',
+            sourceSha256,
+            unknownSectionIds: lockedResult.unknownSectionIds,
+            unknownBlockIds: lockedResult.unknownBlockIds,
+            nextRevision: null,
+            diff: [],
+            issues: lockIssues,
+            preexistingIssues: [],
+            newIssues: lockIssues,
+            mdxValidation: validateMdx(previewMdx),
+            mdxPreview: previewMdx,
+          }
+        }
+
+        const effectiveBaseAst = lockedResult.document
+        const currentRev = args.currentRevision ?? 0
+        const patchResult = applyEditorialAstPatch(effectiveBaseAst, args.patch, {
+          currentRevision: currentRev,
+        })
+        if (!patchResult.ok) {
+          const previewMdx = blocksToMdx(pageAstToVBlocks(effectiveBaseAst))
+          const patchIssues: EditorialLintIssue[] = patchResult.errors.map((err) => ({
+            severity: 'error' as const,
+            code: err.code,
+            nodeIds: err.nodeId ? [err.nodeId] : [],
+            ...(err.path !== undefined ? { path: err.path } : {}),
+            message: err.message,
+          }))
+          return {
+            ok: false,
+            valid: false,
+            sourceSha256,
+            errors: patchResult.errors,
+            nextRevision: null,
+            diff: [],
+            issues: patchIssues,
+            preexistingIssues: [],
+            newIssues: patchIssues,
+            mdxValidation: validateMdx(previewMdx),
+            mdxPreview: previewMdx,
+          }
+        }
+
+        const manifest = buildEditorialComponentManifest({
+          ...(args.brandKit !== undefined ? { brandKit: args.brandKit } : {}),
+        })
+        const baseEval = evaluateDocument(effectiveBaseAst, manifest)
+        const nextEval = evaluateDocument(patchResult.document, manifest, patchResult.warnings)
+
+        // Guarantee a non-empty AST diff that leaves mdxPreview byte-identical never reports valid: true.
+        const effectiveNextIssues = [...nextEval.issues]
+        let effectiveValid = nextEval.valid
+        if (
+          patchResult.diff.length > 0 &&
+          nextEval.mdxPreview === baseEval.mdxPreview &&
+          !effectiveNextIssues.some((i) => i.severity === 'error' && i.code === 'unrepresentable_in_mdx')
+        ) {
+          effectiveNextIssues.push({
+            severity: 'error',
+            code: 'unrepresentable_in_mdx',
+            nodeIds: [...new Set(patchResult.diff.map((d) => d.targetId))],
+            path: patchResult.diff[0]?.path ?? 'page',
+            message: `Patch produced ${patchResult.diff.length} AST diff entry/entries but left mdxPreview unchanged; plain MDX cannot represent this edit.`,
+          })
+          effectiveValid = false
+        }
+
+        const baseCounts = new Map<string, number>()
+        for (const issue of baseEval.issues) {
+          const fp = issueFingerprint(issue)
+          baseCounts.set(fp, (baseCounts.get(fp) ?? 0) + 1)
+        }
+        const preexistingIssues: EditorialLintIssue[] = []
+        const newIssues: EditorialLintIssue[] = []
+        for (const issue of effectiveNextIssues) {
+          const fp = issueFingerprint(issue)
+          const remaining = baseCounts.get(fp) ?? 0
+          if (remaining > 0) {
+            baseCounts.set(fp, remaining - 1)
+            preexistingIssues.push(issue)
+          } else {
+            newIssues.push(issue)
+          }
+        }
+
+        return {
+          ok: effectiveValid,
+          valid: effectiveValid,
+          sourceSha256,
+          nextRevision: patchResult.nextRevision,
+          contentSha256: patchResult.contentSha256,
+          diff: patchResult.diff,
+          issues: effectiveNextIssues,
+          preexistingIssues,
+          newIssues,
+          stats: nextEval.stats,
+          mdxValidation: nextEval.mdxValidation,
+          mdxPreview: nextEval.mdxPreview,
+          document: patchResult.document,
+        }
       },
     },
   ]

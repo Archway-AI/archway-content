@@ -197,8 +197,22 @@ import { BUILTIN_CONTENT_TYPES } from '@archwayai/cms-core/content-types'
 import { DS_THEMES, defineDsTheme, isDsTheme } from '@archwayai/docs-ui/theme'
 import { ARCHWAY_MARK_PATH } from '@archwayai/docs-ui/brand'
 import { dsDataTablePageRange } from '@archwayai/docs-ui/data-table-model'
-import { parseMdxToBlocks, blocksToMdx, validateMdx } from '@archwayai/mdx-blocks'
-import { CmsMcpServer, buildContextFromEnv, createCmsTools } from '@archwayai/cms-mcp'
+import {
+  parseMdxToBlocks,
+  blocksToMdx,
+  validateMdx,
+  vBlocksToPageAst,
+  pageAstToVBlocks,
+  editorialSectionSignifierAttributes,
+  editorialBlockSignifierAttributes,
+} from '@archwayai/mdx-blocks'
+import {
+  CmsMcpServer,
+  buildContextFromEnv,
+  buildEditorialComponentManifest,
+  coerceSingleLevelJsonArgs,
+  createCmsTools,
+} from '@archwayai/cms-mcp'
 
 const nav = buildNav(
   [{ slug: 'intro', title: 'Intro', section: 'Getting Started', order: 1 }],
@@ -276,8 +290,19 @@ assert.equal(blocks.some((b) => b.kind === 'callout'), true)
 assert.equal(blocks.some((b) => b.kind === 'rawMdx' && b.text === '<CustomBox a={1} />'), true)
 assert.equal(blocksToMdx(parseMdxToBlocks(blocksToMdx(blocks))), blocksToMdx(blocks))
 
+const ast = vBlocksToPageAst(blocks, { pageKey: 'smoke_post', slug: '/blog/smoke', title: 'Hello' })
+assert.equal(ast.schemaVersion, 'archway-page-block/1')
+assert.equal(ast.pageKind, 'editorial')
+assert.equal(blocksToMdx(pageAstToVBlocks(ast)), blocksToMdx(blocks))
+assert.equal(editorialSectionSignifierAttributes(ast, ast.sections[0], 2)['data-archway-page-rev'], '2')
+assert.equal(editorialBlockSignifierAttributes(ast.sections[0].blocks[0])['data-archway-component'], 'archway.mdx_heading@1')
+
+const manifest = buildEditorialComponentManifest()
+assert.equal(manifest.schemaVersion, 'archway-component-manifest/1')
+assert.equal(coerceSingleLevelJsonArgs({ a: '{"x":1}' }, { properties: { a: { type: 'object' } } }).ok, true)
+
 const tools = createCmsTools()
-assert.equal(tools.size, 15)
+assert.equal(tools.size, 18)
 const ctx = buildContextFromEnv({})
 const server = new CmsMcpServer({ ctx })
 const initReply = await server.handleMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })

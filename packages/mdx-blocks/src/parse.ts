@@ -40,6 +40,136 @@ export function validateMdx(mdx: string): MdxValidation {
   }
 }
 
+export interface MdxSemanticUrlFinding {
+  readonly kind: 'link' | 'image' | 'definition' | 'jsx_attr'
+  readonly url: string
+  readonly attr?: string
+  readonly component?: string
+}
+
+export interface MdxSemanticMissingAltFinding {
+  readonly kind: 'image' | 'jsx_element'
+  readonly src?: string
+  readonly component?: string
+}
+
+export interface MdxSemanticAudit {
+  readonly urls: readonly MdxSemanticUrlFinding[]
+  readonly missingAlts: readonly MdxSemanticMissingAltFinding[]
+  readonly h1Count: number
+}
+
+const JSX_URL_ATTR_NAMES = new Set(['href', 'src', 'url', 'poster', 'action', 'formAction'])
+const JSX_ALT_REQUIRED_COMPONENTS = new Set(['img', 'Image', 'Figure'])
+
+function readStaticJsxAttrString(attr: unknown): string | undefined {
+  if (!attr || typeof attr !== 'object') return undefined
+  const rec = attr as Record<string, unknown>
+  if (rec.type !== 'mdxJsxAttribute') return undefined
+  if (typeof rec.value === 'string') return rec.value
+  if (rec.value && typeof rec.value === 'object') {
+    const expr = rec.value as Record<string, unknown>
+    if (expr.type === 'mdxJsxAttributeValueExpression' && typeof expr.value === 'string') {
+      const trimmed = expr.value.trim()
+      if (
+        (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+        (trimmed.startsWith("'") && trimmed.endsWith("'"))
+      ) {
+        return trimmed.slice(1, -1)
+      }
+    }
+  }
+  return undefined
+}
+
+/**
+ * Walk the parsed mdast + MDX JSX tree (after remark decodes Markdown character references)
+ * to collect every rendered URL, missing image/Figure alt text, and `<h1>` count across
+ * standard blocks, raw MDX, and JSX container children.
+ */
+export function inspectMdxSemantics(mdx: string): MdxSemanticAudit {
+  const urls: MdxSemanticUrlFinding[] = []
+  const missingAlts: MdxSemanticMissingAltFinding[] = []
+  let h1Count = 0
+
+  let tree: Root
+  try {
+    tree = processor.parse(mdx) as Root
+  } catch {
+    return { urls, missingAlts, h1Count }
+  }
+
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return
+    const rec = node as Record<string, unknown>
+    const type = rec.type
+
+    if (type === 'heading' && rec.depth === 1) {
+      h1Count += 1
+    } else if (type === 'link' && typeof rec.url === 'string') {
+      urls.push({ kind: 'link', url: rec.url })
+    } else if (type === 'definition' && typeof rec.url === 'string') {
+      urls.push({ kind: 'definition', url: rec.url })
+    } else if (type === 'image') {
+      if (typeof rec.url === 'string') {
+        urls.push({ kind: 'image', url: rec.url })
+      }
+      if (typeof rec.alt !== 'string' || rec.alt.trim().length === 0) {
+        missingAlts.push({
+          kind: 'image',
+          ...(typeof rec.url === 'string' ? { src: rec.url } : {}),
+        })
+      }
+    } else if (type === 'mdxJsxFlowElement' || type === 'mdxJsxTextElement') {
+      const name = typeof rec.name === 'string' ? rec.name : ''
+      if (name === 'h1') {
+        h1Count += 1
+      }
+      const attrs = Array.isArray(rec.attributes) ? rec.attributes : []
+      let altValue: string | undefined
+      let hasDynamicAlt = false
+      let srcValue: string | undefined
+      for (const attr of attrs) {
+        if (!attr || typeof attr !== 'object') continue
+        const aRec = attr as Record<string, unknown>
+        if (aRec.type !== 'mdxJsxAttribute' || typeof aRec.name !== 'string') continue
+        const val = readStaticJsxAttrString(aRec)
+        if (aRec.name === 'alt') {
+          if (val !== undefined) altValue = val
+          else if (aRec.value !== null && aRec.value !== undefined) hasDynamicAlt = true
+        }
+        if (aRec.name === 'src' && val !== undefined) srcValue = val
+        if (JSX_URL_ATTR_NAMES.has(aRec.name) && val !== undefined) {
+          urls.push({
+            kind: 'jsx_attr',
+            url: val,
+            attr: aRec.name,
+            ...(name ? { component: name } : {}),
+          })
+        }
+      }
+      if (
+        JSX_ALT_REQUIRED_COMPONENTS.has(name) &&
+        !hasDynamicAlt &&
+        (altValue === undefined || altValue.trim().length === 0)
+      ) {
+        missingAlts.push({
+          kind: 'jsx_element',
+          component: name,
+          ...(srcValue !== undefined ? { src: srcValue } : {}),
+        })
+      }
+    }
+
+    if (Array.isArray(rec.children)) {
+      for (const child of rec.children) walk(child)
+    }
+  }
+
+  walk(tree)
+  return { urls, missingAlts, h1Count }
+}
+
 /**
  * Parse MDX source text into a list of VBlocks.
  *

@@ -5,8 +5,173 @@ import type { VBlock, VInline } from '@archwayai/mdx-blocks'
 
 export type ValidationResult<T> = { ok: true; data: T } | { ok: false; issues: string[] }
 
+const FORBIDDEN_ARG_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+])
+
+const MAX_ARG_DEPTH = 64
+const MAX_ARG_VALUES = 100_000
+
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const proto: unknown = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
+}
+
+function findUnsafeArgStructure(value: unknown, basePath: string): string | null {
+  const ancestors = new Set<object>()
+  let visited = 0
+
+  const visit = (node: unknown, path: string, depth: number): string | null => {
+    visited += 1
+    if (visited > MAX_ARG_VALUES) {
+      return `${path || 'arguments'}: value count exceeds safety limit`
+    }
+    if (node === null || node === undefined || typeof node !== 'object') return null
+    if (depth >= MAX_ARG_DEPTH) {
+      return `${path || 'arguments'}: nesting depth exceeds safety limit`
+    }
+    if (ancestors.has(node)) {
+      return `${path || 'arguments'}: circular reference is not allowed`
+    }
+    ancestors.add(node)
+    try {
+      if (Array.isArray(node)) {
+        for (const name of Object.getOwnPropertyNames(node)) {
+          if (FORBIDDEN_ARG_KEYS.has(name)) {
+            return `${path ? `${path}.${name}` : name}: forbidden property key "${name}"`
+          }
+        }
+        for (let i = 0; i < node.length; i += 1) {
+          const hit = visit(node[i], `${path}[${i}]`, depth + 1)
+          if (hit !== null) return hit
+        }
+        return null
+      }
+      if (!isPlainObject(node)) {
+        return `${path || 'arguments'}: expected plain JSON object`
+      }
+      for (const key of Object.getOwnPropertyNames(node)) {
+        const nextPath = path ? `${path}.${key}` : key
+        if (FORBIDDEN_ARG_KEYS.has(key)) {
+          return `${nextPath}: forbidden property key "${key}"`
+        }
+        const desc = Object.getOwnPropertyDescriptor(node, key)
+        if (!desc || !desc.enumerable || desc.get !== undefined || desc.set !== undefined) {
+          return `${nextPath}: accessor or non-enumerable property is not allowed`
+        }
+        const hit = visit(desc.value, nextPath, depth + 1)
+        if (hit !== null) return hit
+      }
+      return null
+    } finally {
+      ancestors.delete(node)
+    }
+  }
+
+  return visit(value, basePath, 0)
+}
+
+function expectedStructuredType(
+  propSchema: unknown
+): 'object' | 'array' | 'object_or_array' | null {
+  if (!isPlainObject(propSchema)) return null
+  const rawType = Object.hasOwn(propSchema, 'type') ? propSchema.type : undefined
+  if (rawType === 'object' || rawType === 'array') return rawType
+  if (Array.isArray(rawType)) {
+    const types = rawType.filter((t): t is string => typeof t === 'string')
+    if (types.includes('string')) return null
+    const hasObj = types.includes('object')
+    const hasArr = types.includes('array')
+    if (hasObj && hasArr) return 'object_or_array'
+    if (hasObj) return 'object'
+    if (hasArr) return 'array'
+  }
+  return null
+}
+
+export type CoerceArgsResult =
+  | { readonly ok: true; readonly data: unknown; readonly coercedKeys: readonly string[] }
+  | { readonly ok: false; readonly issues: string[] }
+
+/**
+ * Decodes top-level JSON-stringified `"object"` or `"array"` tool arguments exactly
+ * one level deep based on the tool's JSON Schema `properties`. Rejects prototype-polluting
+ * keys (`__proto__`, `constructor`, `prototype`) everywhere and never double-parses nested strings.
+ */
+export function coerceSingleLevelJsonArgs(
+  rawArgs: unknown,
+  inputSchema: Readonly<Record<string, unknown>>
+): CoerceArgsResult {
+  if (rawArgs === null || rawArgs === undefined || typeof rawArgs !== 'object') {
+    return { ok: true, data: rawArgs, coercedKeys: [] }
+  }
+  const topSafety = findUnsafeArgStructure(rawArgs, 'arguments')
+  if (topSafety !== null) {
+    return { ok: false, issues: [topSafety] }
+  }
+  if (!isPlainObject(rawArgs)) {
+    return { ok: true, data: rawArgs, coercedKeys: [] }
+  }
+
+  const schemaProps =
+    Object.hasOwn(inputSchema, 'properties') && isPlainObject(inputSchema.properties)
+      ? inputSchema.properties
+      : null
+  if (!schemaProps) {
+    return { ok: true, data: rawArgs, coercedKeys: [] }
+  }
+
+  let out: Record<string, unknown> | null = null
+  const coercedKeys: string[] = []
+  const issues: string[] = []
+
+  for (const key of Object.keys(schemaProps)) {
+    if (!Object.hasOwn(rawArgs, key)) continue
+    const expected = expectedStructuredType(schemaProps[key])
+    if (expected === null) continue
+    const rawVal = rawArgs[key]
+    if (typeof rawVal !== 'string') continue
+
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(rawVal)
+    } catch {
+      const label = expected === 'object_or_array' ? 'object or array' : expected
+      issues.push(`${key}: invalid JSON string for ${label}`)
+      continue
+    }
+
+    const parsedSafety = findUnsafeArgStructure(parsed, key)
+    if (parsedSafety !== null) {
+      issues.push(parsedSafety)
+      continue
+    }
+
+    if (expected === 'object' && !isPlainObject(parsed)) {
+      issues.push(`${key}: decoded JSON string must be an object`)
+      continue
+    }
+    if (expected === 'array' && !Array.isArray(parsed)) {
+      issues.push(`${key}: decoded JSON string must be an array`)
+      continue
+    }
+    if (expected === 'object_or_array' && !isPlainObject(parsed) && !Array.isArray(parsed)) {
+      issues.push(`${key}: decoded JSON string must be an object or array`)
+      continue
+    }
+
+    if (out === null) {
+      out = { ...rawArgs }
+    }
+    out[key] = parsed
+    coercedKeys.push(key)
+  }
+
+  if (issues.length > 0) return { ok: false, issues }
+  return { ok: true, data: out ?? rawArgs, coercedKeys }
 }
 
 export function rejectUnknownKeys(
