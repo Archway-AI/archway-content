@@ -38,7 +38,8 @@ const acme = kbFile({ pod: 'client-acme', path: 'policies/acme.md', body: '# Acm
 const symbol = kbFile({ path: 'eng/approve.md', governsSymbols: ['RefundService.approve'], body: '# Approve\n\nCall approve only after review.' })
 const orgBDoc = kbFile({ podId: ORG_B_ARCHWAY_POD, path: 'policies/b-refunds.md', body: '# B refunds\n\nOrg B refunds secret sauce.' })
 
-const RECEIPTS = 'Weather: storms in Ohio delay refunds.\nTool receipts:\n  call 1 ok\n  call 2 ok\n\nstdout: {"raw":true}\n[stderr] warn\nShip later.'
+const RECEIPTS =
+  'Weather: storms in Ohio delay refunds.\nTool receipts:\n  call 1 ok\n  call 2 ok\n\n  call 3 ok\n## Plan\nstdout: {"raw":true}\n[stderr] warn\nShip later.'
 
 describe('kb-pg-facade: kb_search, kb_read and kb_context', () => {
   const pool = connect(db)
@@ -133,7 +134,7 @@ describe('kb-pg-facade: kb_search, kb_read and kb_context', () => {
       const r = await kb.kb_search(session(ORG_A), { query: 'refunds' })
       assert.ok(r.ok)
       assert.deepEqual(r.value.supplements, [
-        { layer: 3, source: 'weather', id: 'w-1', text: 'Weather: storms in Ohio delay refunds.\n\nShip later.' },
+        { layer: 3, source: 'weather', id: 'w-1', text: 'Weather: storms in Ohio delay refunds.\n## Plan\nShip later.' },
         { layer: 2, source: 'agent_commitments', id: 'c-2', text: 'Promised a callback on Friday.' },
       ])
     })
@@ -230,5 +231,59 @@ describe('kb-pg-facade: kb_search, kb_read and kb_context', () => {
         assert.ok(Buffer.byteLength(JSON.stringify(r.value)) < 32 * 1024)
       }
     })
+  })
+})
+
+describe('kb-pg-facade: pod and type filters apply before the top-50 search pool', () => {
+  const starvedDb = 'kb_facade_starvation'
+  const pool = connect(starvedDb)
+  const kb = createKbTools({ pool, allowWrites: false })
+  // Sixty archway policies rank above everything else for "warranty": the
+  // word in the heading and five times in the body. The two weak matches
+  // are indexed last, so they also lose every rank tie on chunk id.
+  const strong = Array.from({ length: 60 }, (_, n) =>
+    kbFile({ path: `policies/warranty-${n}.md`, body: `# Warranty ${n}\n\n${'Warranty covers parts and labor. '.repeat(5)}` })
+  )
+  const acmeWeak = kbFile({ pod: 'client-acme', path: 'policies/acme-terms.md', body: '# Acme terms\n\nAcme repairs under warranty once.' })
+  const runbookWeak = kbFile({ path: 'runbooks/returns.md', type: 'runbook', body: '# Returns desk\n\nCheck the warranty card first.' })
+
+  before(async () => {
+    facadeDatabase(starvedDb)
+    for (const r of await indexKbFiles(pool, orgA, [...strong, acmeWeak, runbookWeak])) assert.equal(r.status, 'indexed', r.path)
+  })
+  after(() => pool.end())
+
+  const strongIds = new Set(strong.map((f) => f.id))
+
+  it('kb_search finds the one client-acme document for a client-acme lens', async () => {
+    const r = await kb.kb_search(session(ORG_A, { pods: ['client-acme'] }), { query: 'warranty' })
+    assert.ok(r.ok, JSON.stringify(r))
+    assert.deepEqual([...new Set(r.value.hits.map((h) => h.document_id))], [acmeWeak.id])
+    assert.ok(r.value.hits.every((h) => !strongIds.has(h.document_id)))
+  })
+
+  it('kb_search finds a client-acme document when the input narrows pods', async () => {
+    const r = await kb.kb_search(session(ORG_A), { query: 'warranty', pods: ['client-acme'] })
+    assert.ok(r.ok, JSON.stringify(r))
+    assert.deepEqual([...new Set(r.value.hits.map((h) => h.document_id))], [acmeWeak.id])
+  })
+
+  it('kb_context finds the one client-acme document for a client-acme lens', async () => {
+    const r = await kb.kb_context(session(ORG_A, { pods: ['client-acme'] }), { task: 'warranty' })
+    assert.ok(r.ok, JSON.stringify(r))
+    assert.ok(r.value.items.length >= 1)
+    assert.deepEqual([...new Set(r.value.items.map((i) => i.document_id))], [acmeWeak.id])
+  })
+
+  it('kb_search types: ["runbook"] finds the runbook behind sixty policies', async () => {
+    const r = await kb.kb_search(session(ORG_A), { query: 'warranty', types: ['runbook'] })
+    assert.ok(r.ok, JSON.stringify(r))
+    assert.deepEqual([...new Set(r.value.hits.map((h) => h.document_id))], [runbookWeak.id])
+  })
+
+  it('returns no hits, and runs no search, when requested pods leave the lens', async () => {
+    const r = await kb.kb_search(session(ORG_A, { pods: ['archway'] }), { query: 'warranty', pods: ['client-acme'] })
+    assert.ok(r.ok, JSON.stringify(r))
+    assert.deepEqual(r.value.hits, [])
   })
 })

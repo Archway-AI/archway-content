@@ -18,8 +18,8 @@ const base = { proposed_markdown: '# Refunds\n\nWithin 45 days.', rationale: 'Po
 
 describe('kb-pg-facade: kb_propose_update two-key gate', () => {
   const pool = connect(db)
-  const writable = createKbTools({ pool, allowWrites: true })
-  const readOnly = createKbTools({ pool, allowWrites: false })
+  const writable = createKbTools({ pool, allowWrites: true, env: { CMS_MCP_ALLOW_WRITES: '1' } })
+  const readOnly = createKbTools({ pool, allowWrites: false, env: { CMS_MCP_ALLOW_WRITES: '1' } })
   const lawSnapshot = () => psql(`SELECT md5(string_agg(d::text, '|' ORDER BY d.id)) FROM kb.kb_law_documents d`, { db, user: 'kb_owner', org: ORG_A })[0][0]
   const proposals = () => count(db, `SELECT count(*) FROM kb.kb_proposals`)
   let law = ''

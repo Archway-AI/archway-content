@@ -3,6 +3,7 @@ import { after, before, describe, it } from 'node:test'
 import { indexKbFiles, parseTenantSession } from '../../packages/kb-pg-facade/src/index.ts'
 import { fakeSecrets } from '../kb-fixtures.ts'
 import { ORG_A, ORG_B, ORG_B_ARCHWAY_POD, connect, count, facadeDatabase, kbFile, session, sha256 } from './facade-fixtures.ts'
+import { psql } from './pg.ts'
 
 const db = 'kb_facade_indexer'
 const orgA = parseTenantSession(session(ORG_A)).org
@@ -88,6 +89,57 @@ describe('kb-pg-facade: merge-to-main indexer', () => {
       ],
       [1, 1]
     )
+  })
+
+  /** The whole document row, as text, so any change to any column shows. */
+  const psqlRow = (id: string) => psql(`SELECT d::text FROM kb.kb_law_documents d WHERE id = '${id}'`, { db, user: 'kb_owner', org: ORG_A })
+  const snapshot = (id: string) =>
+    psql(
+      `SELECT string_agg(c.body, '|' ORDER BY c.ord), (SELECT count(*) FROM kb.kb_edges WHERE src_document_id = '${id}')
+       FROM kb.kb_law_chunks c WHERE c.document_id = '${id}'`,
+      { db, user: 'kb_owner', org: ORG_A }
+    )
+
+  it('quarantines a file that reuses another document id: another pod is pod_boundary, another path or lane is malformed', async () => {
+    const original = kbFile({ path: 'policies/id-owner.md', title: 'Owner', body: '# Owner\n\nThe original body.' })
+    assert.equal((await indexKbFiles(pool, orgA, [original]))[0].status, 'indexed')
+    const before = psqlRow(original.id)
+    const chunksBefore = snapshot(original.id)
+
+    const cases: Array<[ReturnType<typeof kbFile>, string]> = [
+      [kbFile({ id: original.id, pod: 'client-acme', path: 'policies/hijack.md', title: 'Hijack', body: '# Hijack\n\nMoved by acme.' }), 'pod_boundary'],
+      [kbFile({ id: original.id, path: 'policies/other-path.md', title: 'Other', body: '# Other\n\nSame pod, new path.' }), 'malformed'],
+      [kbFile({ id: original.id, lane: 'evidence', path: 'policies/id-owner.md', title: 'Lane', body: '# Lane\n\nSame path, other lane.' }), 'malformed'],
+    ]
+    for (const [file, reason] of cases) {
+      const quarantinedBefore = quarantined()
+      const [r] = await indexKbFiles(pool, orgA, [file])
+      assert.equal(r.status, 'quarantined', file.path)
+      assert.equal(r.status === 'quarantined' && r.reason, reason, file.path)
+      assert.equal(quarantined(), quarantinedBefore + 1, file.path)
+      assert.deepEqual(psqlRow(original.id), before, `${file.path} left the original row untouched`)
+      assert.deepEqual(snapshot(original.id), chunksBefore, `${file.path} left the original chunks and edges untouched`)
+    }
+  })
+
+  it('quarantines a supersedes that names another pod or lane, and never retires the target', async () => {
+    const target = kbFile({ path: 'policies/travel-owned.md', body: '# Travel\n\nArchway travel rules.' })
+    assert.equal((await indexKbFiles(pool, orgA, [target]))[0].status, 'indexed')
+    const before = psqlRow(target.id)
+
+    const cases: Array<[ReturnType<typeof kbFile>, string]> = [
+      [kbFile({ pod: 'client-acme', path: 'policies/travel-owned.md', body: '# Travel\n\nAcme overrides archway.', supersedes: target.id }), 'pod_boundary'],
+      [kbFile({ pod: 'client-globex', path: 'policies/travel-draft.md', lifecycle: 'draft', body: '# Travel\n\nGlobex draft.', supersedes: target.id }), 'pod_boundary'],
+      [kbFile({ lane: 'evidence', path: 'policies/travel-owned.md', body: '# Travel\n\nEvidence lane.', supersedes: target.id }), 'malformed'],
+    ]
+    for (const [file, reason] of cases) {
+      const [r] = await indexKbFiles(pool, orgA, [file])
+      assert.equal(r.status, 'quarantined', file.path)
+      assert.equal(r.status === 'quarantined' && r.reason, reason, file.path)
+      assert.equal(count(db, `SELECT count(*) FROM kb.kb_law_documents WHERE id = '${file.id}'`), 0, `${file.path} wrote no row`)
+      assert.deepEqual(psqlRow(target.id), before, `${file.path} left the target untouched`)
+    }
+    assert.equal(count(db, `SELECT count(*) FROM kb.kb_law_documents WHERE id = '${target.id}' AND lifecycle = 'active' AND superseded_by IS NULL`), 1)
   })
 
   it('indexes under the caller org only', async () => {
