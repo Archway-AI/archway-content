@@ -116,6 +116,7 @@ export function buildKbArtifacts(): Record<string, unknown> {
       description: t.description,
       inputSchema: standalone(t.input),
       outputSchema: standalone(t.output),
+      annotations: t.annotations,
     })),
     'openapi-kb-v1.json': openApi(),
   }

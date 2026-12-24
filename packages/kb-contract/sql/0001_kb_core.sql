@@ -236,9 +236,11 @@ CREATE TABLE kb.kb_hydrations (
 -- DEFINER under kb_search (setup-kb-app-role.sql): BYPASSRLS, NOLOGIN, and
 -- column grants that exclude every text body. Tenancy is enforced here by the
 -- same kb.current_org_id(); unset app.org_id returns nothing. It returns ids
--- and ranks only; callers read text through RLS.
+-- and ranks only; callers read text through RLS. pod_ids and doc_types narrow
+-- before ranking, so a filter is never starved by the top 50; NULL skips one.
 CREATE FUNCTION kb.search_chunks(query text, intent text DEFAULT 'law', as_of timestamptz DEFAULT now(),
-  max_clearance text DEFAULT 'general', scopes text[] DEFAULT ARRAY['company'], max_results integer DEFAULT 10)
+  max_clearance text DEFAULT 'general', scopes text[] DEFAULT ARRAY['company'], max_results integer DEFAULT 10,
+  pod_ids uuid[] DEFAULT NULL, doc_types text[] DEFAULT NULL)
 RETURNS TABLE (chunk_id uuid, document_id uuid, bm25_rank bigint, trigram_rank bigint, rrf numeric)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET pg_trgm.word_similarity_threshold = 0.4
 -- A generic plan cannot see the query text and falls back to sequential scans.
@@ -250,6 +252,7 @@ SET plan_cache_mode = force_custom_plan AS $$
       AND array_position(ARRAY['general', 'confidential', 'restricted'], d.clearance)
           <= array_position(ARRAY['general', 'confidential', 'restricted'], max_clearance)
       AND d.scope = ANY (scopes)
+      AND (pod_ids IS NULL OR d.pod_id = ANY (pod_ids)) AND (doc_types IS NULL OR d.type = ANY (doc_types))
       AND (d.valid_from IS NULL OR d.valid_from <= as_of) AND (d.valid_until IS NULL OR d.valid_until > as_of)),
   bm25 AS (
     SELECT c.id, c.document_id, row_number() OVER (ORDER BY ts_rank_cd(c.tsv, websearch_to_tsquery('english', query)) DESC, c.id) AS r

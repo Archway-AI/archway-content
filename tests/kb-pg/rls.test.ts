@@ -98,6 +98,9 @@ describe('PG 18: FORCE RLS tenant isolation', () => {
     for (const [table, column] of [['kb_law_chunks', 'body'], ['kb_law_documents', 'title'], ['kb_law_documents', 'tldr'], ['kb_proposals', 'proposed_markdown']]) {
       assert.equal(q(`SELECT has_column_privilege('kb_search', 'kb.${table}', '${column}', 'SELECT')`), 'f', `${table}.${column}`)
     }
+    for (const column of ['pod_id', 'type']) {
+      assert.equal(q(`SELECT has_column_privilege('kb_search', 'kb.kb_law_documents', '${column}', 'SELECT')`), 't', `filter column ${column}`)
+    }
   })
 
   it('pins search_path = pg_catalog, pg_temp on every kb function', () => {
@@ -135,7 +138,7 @@ describe('PG 18: FORCE RLS tenant isolation', () => {
     assert.equal(chunks.length, 1)
     assert.equal(scalar(`SELECT count(*) FROM kb.kb_law_chunks WHERE id = '${chunks[0]}'`, { db, org: ORG_A }), '1')
     assert.equal(scalar(`SELECT count(*) FROM kb.kb_law_chunks WHERE id = '${chunks[0]}'`, { db, org: ORG_B }), '0')
-    const signature = 'kb.search_chunks(text, text, timestamptz, text, text[], integer)'
+    const signature = 'kb.search_chunks(text, text, timestamptz, text, text[], integer, uuid[], text[])'
     for (const sql of [`DROP FUNCTION ${signature}`, `ALTER FUNCTION ${signature} SECURITY INVOKER`, `ALTER FUNCTION ${signature} RESET search_path`]) {
       assert.throws(() => psql(sql, { db, org: ORG_A }), (e: PgError) => e.sqlstate === '42501', sql)
     }

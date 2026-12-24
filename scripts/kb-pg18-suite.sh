@@ -9,8 +9,6 @@
 set -euo pipefail
 
 PGBIN=${PGBIN:-/usr/lib/postgresql/18/bin}
-ROOT=$(mktemp -d "${TMPDIR:-/tmp}/pg18-kb.XXXXXX")
-PORT=$(node -e "const s = require('node:net').createServer().listen(0, '127.0.0.1', () => { console.log(s.address().port); s.close() })")
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
 stop_cluster() {
@@ -22,7 +20,11 @@ stop_cluster() {
   fi
   rm -rf "$ROOT"
 }
+# The trap goes in right after mktemp so a failure on any later line still
+# deletes the directory.
+ROOT=$(mktemp -d "${TMPDIR:-/tmp}/pg18-kb.XXXXXX")
 trap stop_cluster EXIT INT TERM
+PORT=$(node -e "const s = require('node:net').createServer().listen(0, '127.0.0.1', () => { console.log(s.address().port); s.close() })")
 
 chmod 700 "$ROOT"
 "$PGBIN/initdb" -D "$ROOT/data" -U postgres -A trust --no-sync --wal-segsize=1 -E UTF8 --locale=C.UTF-8 >"$ROOT/initdb.log"
@@ -34,4 +36,4 @@ chmod 700 "$ROOT"
 
 export KB_PGHOST=$ROOT KB_PGPORT=$PORT KB_PGBIN=$PGBIN
 cd "$REPO"
-node --test --test-concurrency=1 "$@" tests/kb-pg/*.test.ts
+node --test --test-concurrency=1 "$@" ${KB_PG_TESTS:-tests/kb-pg/*.test.ts}
