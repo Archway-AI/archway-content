@@ -139,16 +139,22 @@ interface SearchRow {
 }
 
 // kb.search_chunks() ranks ids under the lens's clearance and scopes; the
-// joins read text through RLS and re-check the whole lens, pods included.
+// lateral lookup reads text through RLS and re-checks the whole lens, pods
+// included. LATERAL with LIMIT 1 (c.id is the key) keeps it to one
+// primary-key probe per hit; a plain or flattened join trusts the
+// function's default 1000-row estimate and hashes every chunk in the org.
 const SEARCH_SQL = `
-SELECT s.chunk_id, s.document_id, s.rrf::float8 AS score, c.breadcrumb, c.anchor, c.body,
-       d.title, d.lane, d.lifecycle, d.path, p.slug
+SELECT s.chunk_id, s.document_id, s.rrf::float8 AS score, x.*
 FROM kb.search_chunks($1, $2, $3::timestamptz, $4, $5::text[], ${SEARCH_POOL}) AS s
-JOIN kb.kb_law_chunks c ON c.id = s.chunk_id
-JOIN kb.kb_law_documents d ON d.id = c.document_id
-JOIN kb.kb_pods p ON p.id = d.pod_id
-WHERE p.slug = ANY ($6::text[]) AND d.clearance = ANY ($7::text[]) AND d.scope = ANY ($5::text[])
-  AND ($8::text[] IS NULL OR d.type = ANY ($8::text[]))
+CROSS JOIN LATERAL (
+  SELECT c.breadcrumb, c.anchor, c.body, d.title, d.lane, d.lifecycle, d.path, p.slug
+  FROM kb.kb_law_chunks c
+  JOIN kb.kb_law_documents d ON d.id = c.document_id
+  JOIN kb.kb_pods p ON p.id = d.pod_id
+  WHERE c.id = s.chunk_id AND p.slug = ANY ($6::text[]) AND d.clearance = ANY ($7::text[]) AND d.scope = ANY ($5::text[])
+    AND ($8::text[] IS NULL OR d.type = ANY ($8::text[]))
+  LIMIT 1
+) AS x
 ORDER BY s.rrf DESC, s.chunk_id`
 
 async function searchChunks(
