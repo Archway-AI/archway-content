@@ -58,8 +58,28 @@ export const KbSearchHit = reg(
   'KbSearchHit'
 )
 
+/**
+ * A Layer 2/3 item (agent commitments, weather, Action Ledger receipts) the
+ * host injects next to Layer 1 law. The facade strips tool receipts and raw
+ * stdout from `text` and drops any item that carries a secret.
+ */
+export const KbSupplement = reg(
+  z.strictObject({
+    layer: z.union([z.literal(2), z.literal(3)]),
+    source: z.string().min(1).max(64),
+    id: z.string().min(1).max(200),
+    text: z.string().max(8000),
+  }),
+  'KbSupplement'
+)
+
 export const KbSearchOutput = reg(
-  z.strictObject({ contract: Contract, as_of: IsoDateTime, hits: z.array(KbSearchHit) }),
+  z.strictObject({
+    contract: Contract,
+    as_of: IsoDateTime,
+    hits: z.array(KbSearchHit),
+    supplements: z.array(KbSupplement),
+  }),
   'KbSearchOutput'
 )
 
@@ -78,7 +98,13 @@ export const KbSection = reg(
 )
 
 export const KbReadOutput = reg(
-  z.strictObject({ contract: Contract, uri: PodUri, document: KbDocumentMeta, sections: z.array(KbSection) }),
+  z.strictObject({
+    contract: Contract,
+    uri: PodUri,
+    content_sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    document: KbDocumentMeta,
+    sections: z.array(KbSection),
+  }),
   'KbReadOutput'
 )
 
@@ -115,6 +141,7 @@ export const KbContextOutput = reg(
     token_budget: z.int(),
     tokens_used: z.int().min(0),
     items: z.array(KbContextItem),
+    supplements: z.array(KbSupplement),
   }),
   'KbContextOutput'
 )
@@ -126,21 +153,49 @@ export const KbProposeUpdateInput = reg(
     proposed_markdown: z.string().min(1).max(262_144),
     rationale: z.string().trim().min(1).max(4000),
     evidence_refs: z.array(PodUri).max(100).default([]),
+    decline_code: DeclineCode.optional().describe('The Action Ledger decline that prompted this proposal, if any.'),
+    confirm: z
+      .boolean()
+      .optional()
+      .describe('Second key of the two-key gate. Set true only after a human approved the Decision Card; the server must also run with CMS_MCP_ALLOW_WRITES=1.'),
   }),
   'KbProposeUpdateInput'
 )
 
 export const ProposalStatus = reg(z.enum(['open', 'accepted', 'declined', 'withdrawn']), 'ProposalStatus')
 
+/** The cms-mcp Decision Card a human reviews before the proposal is written. */
+export const KbDecisionCard = reg(
+  z.looseObject({
+    id: z.string(),
+    action: z.string(),
+    title: z.string(),
+    summary: z.string(),
+    risk: z.enum(['low', 'medium', 'high']),
+    how_to_approve: z.string(),
+  }),
+  'KbDecisionCard'
+)
+
+/**
+ * gate is `written` only when both keys turned: proposal_id and status are
+ * then set and decision_card is null. Otherwise nothing was written and the
+ * Decision Card explains what would be.
+ */
 export const KbProposeUpdateOutput = reg(
   z.strictObject({
     contract: Contract,
-    proposal_id: Uuidv7,
-    status: ProposalStatus,
+    gate: z.enum(['written', 'proposal_required', 'writes_disabled']),
+    proposal_id: Uuidv7.nullable(),
+    status: ProposalStatus.nullable(),
     decline_code: DeclineCode.nullable().describe('Set only when status is declined.'),
+    decision_card: KbDecisionCard.nullable(),
   }),
   'KbProposeUpdateOutput'
 )
+
+// Reads only append telemetry, so they are read-only and idempotent to the caller.
+const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const
 
 export const KB_MCP_TOOLS = [
   {
@@ -148,24 +203,29 @@ export const KB_MCP_TOOLS = [
     description: 'Search the knowledge base. Returns ranked sections with their pod:// URIs.',
     input: KbSearchInput,
     output: KbSearchOutput,
+    annotations: READ,
   },
   {
     name: 'kb_read',
     description: 'Read one document, or one section of it, by id or pod:// URI.',
     input: KbReadInput,
     output: KbReadOutput,
+    annotations: READ,
   },
   {
     name: 'kb_context',
     description: 'Assemble the law and evidence that govern a task, within a token budget.',
     input: KbContextInput,
     output: KbContextOutput,
+    annotations: READ,
   },
   {
     name: 'kb_propose_update',
-    description: 'Propose a new document or a change. A human accepts or declines it with a decline code.',
+    description:
+      'Propose a new document or a change. Returns a Decision Card unless confirm=true and the server allows writes. A human accepts or declines the proposal with a decline code.',
     input: KbProposeUpdateInput,
     output: KbProposeUpdateOutput,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
 ] as const
 
