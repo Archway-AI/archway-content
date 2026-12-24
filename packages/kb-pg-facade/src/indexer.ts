@@ -69,7 +69,10 @@ ON CONFLICT (id) DO UPDATE SET pod_id = EXCLUDED.pod_id, path = EXCLUDED.path, t
   valid_from = EXCLUDED.valid_from, valid_until = EXCLUDED.valid_until, supersedes = EXCLUDED.supersedes,
   superseded_by = EXCLUDED.superseded_by, governs_contracts = EXCLUDED.governs_contracts,
   governs_symbols = EXCLUDED.governs_symbols, evidence_refs = EXCLUDED.evidence_refs,
-  content_sha256 = EXCLUDED.content_sha256, updated_at = now()`
+  content_sha256 = EXCLUDED.content_sha256, updated_at = now()
+WHERE kb_law_documents.pod_id = EXCLUDED.pod_id AND kb_law_documents.lane = EXCLUDED.lane
+  AND kb_law_documents.path = EXCLUDED.path
+RETURNING id`
 
 const INSERT_CHUNKS = `
 INSERT INTO kb.kb_law_chunks (document_id, lane, ord, heading_path, breadcrumb, anchor, body)
@@ -81,14 +84,30 @@ INSERT INTO kb.kb_edges (src_document_id, dst_uri, kind)
 SELECT $1, x.dst_uri, x.kind FROM jsonb_to_recordset($2::jsonb) AS x(dst_uri text, kind text)
 ON CONFLICT DO NOTHING`
 
+const OWNER = 'SELECT pod_id, lane, path, content_sha256 FROM kb.kb_law_documents WHERE id = $1'
+
 /** Writes one accepted document, its chunks and edges. Runs inside the caller's tenant transaction. */
 async function write(tx: Queryable, doc: Accepted, sha: string, budget: number): Promise<IndexResult | Reject> {
   const { meta } = doc
   const pod = await tx.query('SELECT slug FROM kb.kb_pods WHERE id = $1', [meta.pod_id])
   if (pod.rows[0]?.slug !== doc.pod) return { reason: 'pod_boundary', detail: 'pod_id is not the pod named by the path' }
 
-  const existing = await tx.query('SELECT content_sha256 FROM kb.kb_law_documents WHERE id = $1', [meta.id])
-  if (existing.rows[0]?.content_sha256 === sha) return { path: '', status: 'unchanged', document_id: meta.id, content_sha256: sha }
+  // An id belongs to one file: its pod, lane and path. Another file that
+  // reuses it is refused, so it can neither move nor overwrite that document.
+  const existing = (await tx.query(OWNER, [meta.id])).rows[0]
+  if (existing && existing.pod_id !== meta.pod_id) return { reason: 'pod_boundary', detail: 'id already belongs to a document in another pod' }
+  if (existing && (existing.lane !== meta.lane || existing.path !== meta.path)) {
+    return { reason: 'malformed', detail: 'id already belongs to a document at another lane or path' }
+  }
+  if (existing?.content_sha256 === sha) return { path: '', status: 'unchanged', document_id: meta.id, content_sha256: sha }
+
+  // A document may only supersede one in its own pod and lane.
+  if (meta.supersedes !== null) {
+    const target = (await tx.query(OWNER, [meta.supersedes])).rows[0]
+    if (!target) return { reason: 'malformed', detail: 'supersedes names no document in this org' }
+    if (target.pod_id !== meta.pod_id) return { reason: 'pod_boundary', detail: 'supersedes names a document in another pod' }
+    if (target.lane !== meta.lane) return { reason: 'malformed', detail: 'supersedes names a document in another lane' }
+  }
 
   const used = await tx.query('SELECT coalesce(sum(octet_length(body)), 0)::bigint AS n FROM kb.kb_law_chunks WHERE document_id <> $1', [meta.id])
   const adding = doc.chunks.reduce((n, c) => n + byteLength(c.body), 0)
@@ -100,17 +119,20 @@ async function write(tx: Queryable, doc: Accepted, sha: string, budget: number):
   // supersedes, and superseded_by must name an existing row: write it as a
   // draft, retire the old version, then activate.
   const staged = meta.supersedes !== null && meta.lifecycle === 'active'
-  await tx.query(UPSERT_DOCUMENT, [
+  const upserted = await tx.query(UPSERT_DOCUMENT, [
     meta.id, meta.pod_id, meta.path, meta.title, meta.tldr, meta.answers, meta.aliases, meta.type,
     staged ? 'draft' : meta.lifecycle, meta.lane, meta.authority, meta.scope, meta.clearance, meta.valid_from,
     meta.valid_until, meta.supersedes, meta.superseded_by, meta.governs_contracts, meta.governs_symbols,
     meta.evidence_refs, sha,
   ])
+  if (upserted.rows.length !== 1) return { reason: 'malformed', detail: 'id already belongs to another document' }
   if (staged) {
-    await tx.query(
-      `UPDATE kb.kb_law_documents SET lifecycle = 'superseded', superseded_by = $1, updated_at = now() WHERE id = $2`,
-      [meta.id, meta.supersedes]
+    const retired = await tx.query(
+      `UPDATE kb.kb_law_documents SET lifecycle = 'superseded', superseded_by = $1, updated_at = now()
+       WHERE id = $2 AND pod_id = $3 AND lane = $4 RETURNING id`,
+      [meta.id, meta.supersedes, meta.pod_id, meta.lane]
     )
+    if (retired.rows.length !== 1) return { reason: 'malformed', detail: 'supersedes names no document in this pod and lane' }
     await tx.query(`UPDATE kb.kb_law_documents SET lifecycle = 'active' WHERE id = $1`, [meta.id])
   }
 
@@ -126,6 +148,15 @@ async function write(tx: Queryable, doc: Accepted, sha: string, budget: number):
 }
 
 const isReject = (r: object): r is Reject => 'reason' in r && !('status' in r)
+
+/** Thrown inside the tenant transaction so a refused document rolls back every write it made. */
+class Refused extends Error {
+  readonly reject: Reject
+  constructor(reject: Reject) {
+    super(reject.detail)
+    this.reject = reject
+  }
+}
 
 /** Integrity, data and RLS errors mean the database refused this document; anything else is an outage. */
 function refusedByDatabase(err: unknown): Reject | null {
@@ -149,10 +180,13 @@ async function indexOne(pool: KbPool, org: OrgId, file: KbSourceFile, budget: nu
       if (seen.rows.length > 0) return { path: file.path, status: 'skipped', reason: 'already_quarantined', content_sha256: sha } as const
       if (!('sourceUri' in located)) return located
       const planned = await plan(file, sourceUri)
-      return isReject(planned) ? planned : write(tx, planned, sha, budget)
+      if (isReject(planned)) return planned
+      const written = await write(tx, planned, sha, budget)
+      if (isReject(written)) throw new Refused(written)
+      return written
     })
   } catch (err) {
-    const refused = refusedByDatabase(err)
+    const refused = err instanceof Refused ? err.reject : refusedByDatabase(err)
     if (!refused) throw err
     outcome = refused
   }
