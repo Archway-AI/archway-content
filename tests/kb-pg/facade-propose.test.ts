@@ -76,7 +76,7 @@ describe('kb-pg-facade: kb_propose_update two-key gate', () => {
     for (const code of DECLINE_CODES) {
       const r = await writable.kb_propose_update(session(ORG_A), { ...base, decline_code: code, confirm: true })
       assert.ok(r.ok && r.value.gate === 'written', code)
-      const rationale = psql(`SELECT rationale FROM kb.kb_proposals WHERE id = '${r.ok && r.value.proposal_id}'`, { db, user: 'kb_owner', org: ORG_A })
+      const rationale = psql(`SELECT replace(rationale, E'\\n', ' ') FROM kb.kb_proposals WHERE id = '${r.ok && r.value.proposal_id}'`, { db, user: 'kb_owner', org: ORG_A })
       assert.match(rationale[0][0], new RegExp(`Decline-Code: ${code}$`))
     }
     for (const code of ['wrong_tone', 'MISSING_BUSINESS_RULE', 'other', '']) {

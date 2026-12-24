@@ -2,6 +2,8 @@ import {
   KB_CONTRACT_VERSION,
   KbContextInput,
   KbContextOutput,
+  KbProposeUpdateInput,
+  KbProposeUpdateOutput,
   KbReadInput,
   KbReadOutput,
   KbSearchInput,
@@ -11,14 +13,18 @@ import {
   parsePodUri,
   type Intent,
 } from '@archwayai/kb-contract'
+import { buildDecisionCard, gateWrite } from '@archwayai/cms-mcp'
+import { validateMdx } from '@archwayai/mdx-blocks'
 import type { z } from 'zod'
-import { byteLength } from './guards.ts'
+import { byteLength, forbiddenLink, podLinksIn } from './guards.ts'
 import { lensParams, withTenant, type KbPool, type PrincipalLens, type Queryable, type TenantSession } from './pg-session.ts'
 
 type Supplement = z.output<typeof KbSupplement>
 type SearchOutput = z.output<typeof KbSearchOutput>
 type ReadOutput = z.output<typeof KbReadOutput>
 type ContextOutput = z.output<typeof KbContextOutput>
+type ProposeInput = z.output<typeof KbProposeUpdateInput>
+type ProposeOutput = z.output<typeof KbProposeUpdateOutput>
 
 export type ToolError = { code: 'invalid_input' | 'not_found' | 'rejected'; message: string }
 export type ToolResult<T> = { ok: true; value: T } | { ok: false; error: ToolError }
@@ -229,6 +235,25 @@ function fitContext(base: ContextBase, items: ContextItem[], supplements: Supple
   return { items: keptItems, supplements: keptSupplements, tokens_used: tokens }
 }
 
+const HOW_TO_APPROVE =
+  'Review the proposed markdown, rationale and evidence. Re-invoke with confirm=true (and CMS_MCP_ALLOW_WRITES=1 enabled on the server) to file it as an open proposal. A human then accepts or declines it; kb_law_documents changes only on accept.'
+
+/** Why a proposal may not be filed at all, checked before the gate so a dry run reports it too. */
+function proposalViolation(input: ProposeInput, targetUri: string | null, targetPath: string | null, lens: PrincipalLens): string | null {
+  const verdict = ingestViolation([input.title ?? '', input.proposed_markdown, input.rationale].join('\n'))
+  if (verdict) return `${verdict}: the proposal text contains a ${verdict === 'raw_secret' ? 'secret' : 'home-directory path'}`
+  const links = [...input.evidence_refs, ...podLinksIn(input.proposed_markdown)]
+  const crossing = targetUri
+    ? forbiddenLink(targetUri, links)
+    : (links.find((l) => {
+        const uri = parsePodUri(l)
+        return !uri.ok || !lens.pods.includes(uri.value.pod)
+      }) ?? null)
+  if (crossing) return 'pod_boundary: a link crosses a forbidden pod boundary or leaves your pods'
+  if (!targetPath?.endsWith('.md') && !validateMdx(input.proposed_markdown).ok) return 'malformed: proposed_markdown is not valid MDX'
+  return null
+}
+
 export function createKbTools(deps: KbFacadeDeps) {
   const now = deps.now ?? (() => new Date())
 
@@ -344,6 +369,64 @@ export function createKbTools(deps: KbFacadeDeps) {
         supplementsP,
       ])
       return ok(KbContextOutput.parse(result))
+    },
+
+    async kb_propose_update(session: TenantSession, raw: unknown): Promise<ToolResult<ProposeOutput>> {
+      const parsed = KbProposeUpdateInput.safeParse(raw)
+      if (!parsed.success) return invalid(parsed.error)
+      const { confirm, decline_code, ...input } = parsed.data
+      // An open row cannot carry decline_code (that column records a human
+      // decline), so the motivating code travels as a trailer.
+      const rationale = decline_code ? `${input.rationale}\n\nDecline-Code: ${decline_code}` : input.rationale
+      if (rationale.length > 4000) return { ok: false, error: { code: 'invalid_input', message: 'invalid fields: rationale' } }
+      const { lens } = session
+      return withTenant(deps.pool, session.org, async (tx) => {
+        const target = input.target ? await findDocument(tx, lens, input.target, now().toISOString()) : null
+        if (input.target && !target) return NOT_FOUND
+        const targetUri = target ? uriOf(target as { slug: string; lane: string; path: string }) : null
+        const violation = proposalViolation(input, targetUri, target?.path ?? null, lens)
+        if (violation) return { ok: false, error: { code: 'rejected', message: violation } }
+
+        const card = buildDecisionCard({
+          action: 'kb.propose_update',
+          title: input.title ?? (targetUri ? `Change ${targetUri}` : 'New knowledge base document'),
+          summary: `${lens.principal} proposes ${targetUri ? `a change to ${targetUri}` : 'a new document'}: ${input.rationale.slice(0, 200)}`,
+          risk: 'low',
+          provider: 'local',
+          content_root: targetUri ?? 'kb',
+          impact: { target: targetUri, evidence_refs: input.evidence_refs.length, bytes: byteLength(input.proposed_markdown), law_documents_changed: 0 },
+          payload: { ...input, rationale, ...(decline_code ? { decline_code } : {}) },
+          how_to_approve: HOW_TO_APPROVE,
+        })
+        const gated = gateWrite(confirm, deps.allowWrites, card)
+        if (gated) {
+          return ok(
+            KbProposeUpdateOutput.parse({
+              contract: KB_CONTRACT_VERSION,
+              gate: gated.status,
+              proposal_id: null,
+              status: null,
+              decline_code: null,
+              decision_card: card,
+            })
+          )
+        }
+        const { rows } = await tx.query(
+          `INSERT INTO kb.kb_proposals (target_document_id, proposed_by, title, proposed_markdown, rationale, evidence_refs)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, status, decline_code`,
+          [target?.id ?? null, lens.principal, input.title ?? null, input.proposed_markdown, rationale, input.evidence_refs]
+        )
+        return ok(
+          KbProposeUpdateOutput.parse({
+            contract: KB_CONTRACT_VERSION,
+            gate: 'written',
+            proposal_id: rows[0].id,
+            status: rows[0].status,
+            decline_code: rows[0].decline_code,
+            decision_card: null,
+          })
+        )
+      })
     },
   }
 }
