@@ -10,6 +10,7 @@ import {
   KbDocumentMeta,
   Lane,
   Lifecycle,
+  PodKind,
   PodSlug,
   PodUri,
   Scope,
@@ -274,9 +275,11 @@ export const KbBase = reg(
   z.strictObject({
     id: Uuidv7,
     slug: PodSlug,
-    kind: z.enum(['archway', 'client', 'personal']),
-    title: z.string(),
-    document_count: z.int().min(0),
+    kind: PodKind,
+    title: z.string().min(1).max(300),
+    description: z.string().max(500).default(''),
+    group: z.string().min(1).max(100).nullable().optional().describe('A local label such as Clients. Null or absent when unset.'),
+    document_count: z.number().int().nonnegative(),
   }),
   'KbBase'
 )

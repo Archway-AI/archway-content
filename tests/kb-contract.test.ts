@@ -11,16 +11,23 @@ import {
   RAW_SECRET_PATTERNS,
   SCOPE_RE,
   KB_CONTRACT_VERSION,
+  KbBase,
   KbDocumentMeta,
+  POD_KINDS,
+  PodKind,
+  PodSlug,
   breadcrumbOf,
   buildKbArtifacts,
   checkPodLink,
   chunkSections,
   findPersonalPath,
   findRawSecret,
+  inferPodKind,
   ingestViolation,
   parsePodUri,
   planIngest,
+  podKindOf,
+  podLinkAllowed,
 } from '../packages/kb-contract/src/index.ts'
 import { fakeSecrets, validMeta } from './kb-fixtures.ts'
 
@@ -87,22 +94,114 @@ describe('kb-contract: document envelope', () => {
   })
 })
 
+describe('kb-contract: neutral pod slugs and kinds', () => {
+  it('accepts any lowercase kebab-case slug and rejects everything else', () => {
+    for (const slug of ['archway', 'magic-story', 'hgv-cdp', 'client-acme', 'personal-mike', 'vendor-x', 'a', 'team-1', 'a'.repeat(64)]) {
+      assert.equal(PodSlug.safeParse(slug).success, true, slug)
+    }
+    for (const slug of ['Archway', '123', '-foo', 'foo-', 'foo--bar', 'client-', 'foo_bar', 'foo/bar', '', 'a'.repeat(65)]) {
+      assert.equal(PodSlug.safeParse(slug).success, false, JSON.stringify(slug))
+    }
+  })
+
+  it('hardcodes no pod name into the slug and URI grammar', () => {
+    for (const re of [POD_SLUG_RE, POD_URI_RE]) {
+      assert.equal(/archway|client|personal/.test(re), false, re)
+    }
+  })
+
+  it('has exactly three kinds and infers one from the slug only as a default', () => {
+    assert.deepEqual([...POD_KINDS], ['primary', 'shared', 'personal'])
+    assert.deepEqual(PodKind.options, ['primary', 'shared', 'personal'])
+    const inferred = Object.fromEntries(
+      ['archway', 'personal', 'personal-mike', 'magic-story', 'hgv-cdp', 'client-acme', 'personalmike', 'archway-x'].map((s) => [s, inferPodKind(s)])
+    )
+    assert.deepEqual(inferred, {
+      archway: 'primary',
+      personal: 'personal',
+      'personal-mike': 'personal',
+      'magic-story': 'shared',
+      'hgv-cdp': 'shared',
+      'client-acme': 'shared',
+      personalmike: 'shared',
+      'archway-x': 'shared',
+    })
+    assert.equal(podKindOf, inferPodKind, 'podKindOf stays as the backwards-compatible name')
+  })
+
+  it('allows only same-pod and primary -> shared links', () => {
+    const verdicts = POD_KINDS.flatMap((src) => POD_KINDS.map((dst) => [`${src}->${dst}`, podLinkAllowed('a', src, 'b', dst)]))
+    assert.deepEqual(Object.fromEntries(verdicts), {
+      'primary->primary': false,
+      'primary->shared': true,
+      'primary->personal': false,
+      'shared->primary': false,
+      'shared->shared': false,
+      'shared->personal': false,
+      'personal->primary': false,
+      'personal->shared': false,
+      'personal->personal': false,
+    })
+    for (const kind of POD_KINDS) assert.equal(podLinkAllowed('a', kind, 'a', kind), true, `same pod, ${kind}`)
+  })
+})
+
 describe('kb-contract: pod:// URIs and the one-way boundary', () => {
   it('parses every fixture URI to the expected verdict', () => {
     for (const { uri, valid } of cases.uris) {
       assert.equal(parsePodUri(uri).ok, valid, uri)
     }
-    const ok = parsePodUri('pod://client-acme/evidence/tickets/t-1.md')
-    assert.deepEqual(ok, {
+    assert.deepEqual(parsePodUri('pod://client-acme/evidence/tickets/t-1.md'), {
       ok: true,
-      value: { pod: 'client-acme', podKind: 'client', lane: 'evidence', path: 'tickets/t-1.md' },
+      value: { pod: 'client-acme', podKind: 'shared', lane: 'evidence', path: 'tickets/t-1.md' },
     })
+    assert.deepEqual(parsePodUri('pod://magic-story/law/brand/voice.md'), {
+      ok: true,
+      value: { pod: 'magic-story', podKind: 'shared', lane: 'law', path: 'brand/voice.md' },
+    })
+    assert.equal(parsePodUri(`pod://a/law/${'x'.repeat(600)}`).ok, false, 'longer than POD_URI_MAX')
   })
 
-  it('allows archway -> client and same-pod links, rejects every other direction fail-closed', () => {
-    for (const { src, dst, allowed } of cases.links) {
-      assert.equal(checkPodLink(src, dst).ok, allowed, `${src} -> ${dst}`)
+  it('judges every fixture link with its registered kinds, falling back to the inferred kind', () => {
+    for (const { src, dst, kinds, allowed } of cases.links) {
+      assert.equal(checkPodLink(src, dst, kinds).ok, allowed, `${src} -> ${dst} ${JSON.stringify(kinds ?? {})}`)
     }
+  })
+
+  it('lets a registered kind override the slug default in both directions', () => {
+    const src = 'pod://magic-story/law/a.md'
+    const dst = 'pod://shopify-docs/law/b.md'
+    assert.deepEqual(checkPodLink(src, dst), { ok: false, reason: 'link_not_allowed' }, 'both infer shared')
+    assert.deepEqual(checkPodLink(src, dst, { 'magic-story': 'primary' }), { ok: true })
+    assert.deepEqual(checkPodLink('pod://archway/law/a.md', dst, { archway: 'shared' }), { ok: false, reason: 'link_not_allowed' })
+    assert.deepEqual(checkPodLink(src, 'pod://magic-story/law/../b.md', { 'magic-story': 'primary' }), { ok: false, reason: 'malformed_uri' })
+  })
+})
+
+describe('kb-contract: KbBase metadata', () => {
+  const base = { id: '019b4a2e-7c1d-7a3b-8f00-0000000000aa', slug: 'magic-story', kind: 'primary', title: 'Magic Story', document_count: 3 }
+
+  it('returns description as a string and group as an optional label', () => {
+    assert.deepEqual(KbBase.parse(base), { ...base, description: '' })
+    assert.deepEqual(KbBase.parse({ ...base, description: 'Brand law', group: 'Clients' }), { ...base, description: 'Brand law', group: 'Clients' })
+    assert.equal(KbBase.parse({ ...base, group: null }).group, null)
+  })
+
+  it('rejects out-of-contract kinds, slugs, labels and counts', () => {
+    const bad = [
+      { ...base, kind: 'client' },
+      { ...base, kind: 'archway' },
+      { ...base, slug: 'Magic-Story' },
+      { ...base, title: '' },
+      { ...base, title: 'x'.repeat(301) },
+      { ...base, description: 'x'.repeat(501) },
+      { ...base, group: '' },
+      { ...base, group: 'x'.repeat(101) },
+      { ...base, document_count: -1 },
+      { ...base, document_count: 1.5 },
+      { ...base, extra: true },
+    ]
+    for (const input of bad) assert.equal(KbBase.safeParse(input).success, false, JSON.stringify(input).slice(0, 80))
   })
 })
 
@@ -173,6 +272,26 @@ describe('kb-contract: ingestion guard', () => {
       assert.equal(plan.reason, reason)
       assert.equal(plan.detail.includes(fakeSecrets().aws_access_key), false)
     }
+  })
+
+  it('judges evidence_refs and personal scope by the registered pod kinds', async () => {
+    const never = { isQuarantined: () => false }
+    const meta = { ...validMeta(), evidence_refs: ['pod://shopify-docs/law/api/orders.md'] }
+    const input = { sourceUri: 'pod://magic-story/law/policies/refunds.md', meta, body: 'x' }
+    const inferred = await planIngest(input, never)
+    assert.equal(inferred.kind === 'quarantine' && inferred.reason, 'pod_boundary', 'shared -> shared by default')
+    const registered = await planIngest({ ...input, podKinds: { 'magic-story': 'primary', 'shopify-docs': 'shared' } }, never)
+    assert.equal(registered.kind, 'accept')
+    const reverse = await planIngest(
+      { ...input, sourceUri: 'pod://shopify-docs/law/policies/refunds.md', meta: { ...meta, evidence_refs: ['pod://magic-story/law/a.md'] }, podKinds: { 'magic-story': 'primary' } },
+      never
+    )
+    assert.equal(reverse.kind === 'quarantine' && reverse.reason, 'pod_boundary')
+    const personal = { ...input, meta: { ...validMeta(), scope: 'personal:mike', evidence_refs: [] }, sourceUri: 'pod://mike-notes/law/policies/refunds.md' }
+    const sealed = await planIngest({ ...personal, podKinds: { 'mike-notes': 'personal' } }, never)
+    assert.equal(sealed.kind, 'accept', 'personal scope belongs in a pod registered as personal')
+    const open = await planIngest(personal, never)
+    assert.equal(open.kind === 'quarantine' && open.reason, 'pod_boundary')
   })
 
   it('never re-attempts a payload that is already quarantined (one strike)', async () => {
@@ -320,8 +439,20 @@ describe('kb-contract: SQL files', () => {
     for (const re of sources) assert.ok(core.includes(`'${re}'`), `0001_kb_core.sql is missing ${re}`)
   })
 
-  it('stays inside the budget: under 300 lines and exactly eight tables', () => {
-    assert.ok(core.split('\n').length < 300, 'core DDL must stay under 300 lines')
+  it('stores pod kinds explicitly and enforces the edge boundary with a pinned trigger', () => {
+    assert.match(core, /kind\s+text NOT NULL DEFAULT 'shared' CHECK \(kind IN \('primary', 'shared', 'personal'\)\)/)
+    assert.doesNotMatch(core, /GENERATED ALWAYS AS \(kb\.pod_kind/, 'kind is a stored column, not derived from the slug')
+    assert.doesNotMatch(core, /client-/, 'no client- prefix in the SQL contract')
+    assert.match(core, /CREATE FUNCTION kb\.enforce_edge_pod_boundary\(\) RETURNS trigger\nLANGUAGE plpgsql SET search_path = pg_catalog, pg_temp/)
+    assert.match(core, /CREATE TRIGGER kb_edges_pod_boundary BEFORE INSERT OR UPDATE ON kb\.kb_edges/)
+    const lite = sql('sqlite_kb_core.sql')
+    assert.doesNotMatch(lite, /client-/, 'no client- prefix in the SQLite mirror')
+    for (const event of ['INSERT', 'UPDATE']) assert.match(lite, new RegExp(`BEFORE ${event} ON kb_edges`))
+  })
+
+  it('stays inside the budget: under 330 lines and exactly eight tables', () => {
+    // 300 until the kind-aware edge trigger and its helpers (archway.kb.v1 neutral pods).
+    assert.ok(core.split('\n').length < 330, 'core DDL must stay under 330 lines')
     const tables = [...core.matchAll(/^CREATE TABLE kb\.(\w+)/gm)].map((m) => m[1])
     assert.deepEqual(tables, [
       'kb_pods',

@@ -2,12 +2,15 @@
 // syntax JavaScript and PostgreSQL AREs agree on (no \b, no lookaround), so the
 // database CHECKs and these guards return the same verdict for the same input.
 
-const SLUG_TAIL = '[a-z0-9]+(-[a-z0-9]+)*'
+// A pod slug names no owner: any lowercase kebab-case word. What a pod may
+// link to comes from its kind (see pod-uri.ts), never from a slug prefix.
+const SLUG = '[a-z][a-z0-9]*(-[a-z0-9]+)*'
 
 export const UUIDV7_RE = '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-export const POD_SLUG_RE = `^(archway|client-${SLUG_TAIL}|personal-${SLUG_TAIL})$`
+export const POD_SLUG_RE = `^${SLUG}$`
 export const KB_PATH_RE = '^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$'
-export const POD_URI_RE = `^pod://(archway|client-${SLUG_TAIL}|personal-${SLUG_TAIL})/(law|evidence)/([a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*)$`
+/** Groups: [1] pod slug, [3] lane, [4] path. */
+export const POD_URI_RE = `^pod://(${SLUG})/(law|evidence)/([a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*)$`
 export const SCOPE_RE = '^(company|team:[a-z0-9][a-z0-9-]{0,62}|personal:[a-z0-9][a-z0-9-]{0,62})$'
 export const DOC_TYPE_RE = '^[a-z][a-z0-9_-]{0,63}$'
 export const SHA256_RE = '^[0-9a-f]{64}$'

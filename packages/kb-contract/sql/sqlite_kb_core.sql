@@ -9,10 +9,13 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE kb_pods (
   id         TEXT PRIMARY KEY CHECK (length(id) = 36 AND id GLOB '????????-????-7???-[89ab]???-????????????' AND replace(id, '-', '') NOT GLOB '*[^0-9a-f]*'),
   org_id     TEXT NOT NULL CHECK (length(org_id) = 36 AND org_id = lower(org_id)),
-  slug       TEXT NOT NULL CHECK (length(slug) <= 64 AND (slug = 'archway' OR ((slug GLOB 'client-[a-z0-9]*' OR slug GLOB 'personal-[a-z0-9]*')
-                                  AND slug NOT GLOB '*[^a-z0-9-]*' AND slug NOT GLOB '*-' AND slug NOT GLOB '*--*'))),
-  kind       TEXT GENERATED ALWAYS AS (CASE WHEN slug = 'archway' THEN 'archway' WHEN slug LIKE 'client-%' THEN 'client' ELSE 'personal' END) STORED,
-  title      TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 300),
+  -- Same grammar as POD_SLUG_RE: a letter, then [a-z0-9] runs joined by single hyphens.
+  slug        TEXT NOT NULL CHECK (length(slug) BETWEEN 1 AND 64 AND slug GLOB '[a-z]*' AND slug NOT GLOB '*[^a-z0-9-]*'
+                                   AND slug NOT GLOB '*-' AND slug NOT GLOB '*--*'),
+  kind        TEXT NOT NULL DEFAULT 'shared' CHECK (kind IN ('primary', 'shared', 'personal')),
+  title       TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 300),
+  description TEXT NOT NULL DEFAULT '' CHECK (length(description) <= 500),
+  pod_group   TEXT CHECK (pod_group IS NULL OR length(trim(pod_group)) BETWEEN 1 AND 100),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   UNIQUE (org_id, id),
   UNIQUE (org_id, slug)
@@ -93,7 +96,7 @@ CREATE TRIGGER kb_law_chunks_au AFTER UPDATE ON kb_law_chunks BEGIN
   INSERT INTO kb_law_chunks_trgm (rowid, body) VALUES (new.rowid, new.body);
 END;
 
--- Same rule as kb.pod_link_allowed(): both URIs well formed, then same pod or archway -> client.
+-- Both URIs well formed (CHECK); same pod or primary -> shared (triggers below).
 CREATE TABLE kb_edges (
   id              TEXT PRIMARY KEY CHECK (length(id) = 36 AND id GLOB '????????-????-7???-[89ab]???-????????????' AND replace(id, '-', '') NOT GLOB '*[^0-9a-f]*'),
   org_id          TEXT NOT NULL,
@@ -110,12 +113,35 @@ CREATE TABLE kb_edges (
   created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   UNIQUE (org_id, src_document_id, dst_uri, kind),
   FOREIGN KEY (org_id, src_document_id) REFERENCES kb_law_documents (org_id, id) ON DELETE CASCADE,
-  CHECK ((src_pod = 'archway' OR ((src_pod GLOB 'client-[a-z0-9]*' OR src_pod GLOB 'personal-[a-z0-9]*') AND src_pod NOT GLOB '*[^a-z0-9-]*' AND src_pod NOT GLOB '*-' AND src_pod NOT GLOB '*--*'))
-     AND (dst_pod = 'archway' OR ((dst_pod GLOB 'client-[a-z0-9]*' OR dst_pod GLOB 'personal-[a-z0-9]*') AND dst_pod NOT GLOB '*[^a-z0-9-]*' AND dst_pod NOT GLOB '*-' AND dst_pod NOT GLOB '*--*'))
-     AND length(src_pod) <= 64 AND length(dst_pod) <= 64
-     AND (src_pod = dst_pod OR (src_pod = 'archway' AND dst_pod GLOB 'client-*')))
+  CHECK (src_pod GLOB '[a-z]*' AND src_pod NOT GLOB '*[^a-z0-9-]*' AND src_pod NOT GLOB '*-' AND src_pod NOT GLOB '*--*'
+     AND dst_pod GLOB '[a-z]*' AND dst_pod NOT GLOB '*[^a-z0-9-]*' AND dst_pod NOT GLOB '*-' AND dst_pod NOT GLOB '*--*'
+     AND length(src_pod) <= 64 AND length(dst_pod) <= 64)
 ) STRICT;
 CREATE INDEX kb_edges_dst ON kb_edges (org_id, dst_uri);
+
+-- Same rule as kb.enforce_edge_pod_boundary(): kinds from kb_pods, else the
+-- kb.pod_kind() default. A CHECK cannot read kb_pods, so these are triggers.
+CREATE TRIGGER kb_edges_pod_boundary_insert BEFORE INSERT ON kb_edges BEGIN
+  SELECT RAISE(ABORT, 'pod_boundary: link is not allowed')
+  FROM (SELECT substr(NEW.src_uri, 7, instr(substr(NEW.src_uri, 7), '/') - 1) AS src,
+               substr(NEW.dst_uri, 7, instr(substr(NEW.dst_uri, 7), '/') - 1) AS dst) AS e
+  WHERE e.src <> e.dst AND NOT (
+    coalesce((SELECT kind FROM kb_pods WHERE org_id = NEW.org_id AND slug = e.src),
+             CASE WHEN e.src = 'archway' THEN 'primary' WHEN e.src = 'personal' OR e.src GLOB 'personal-*' THEN 'personal' ELSE 'shared' END) = 'primary'
+    AND coalesce((SELECT kind FROM kb_pods WHERE org_id = NEW.org_id AND slug = e.dst),
+             CASE WHEN e.dst = 'archway' THEN 'primary' WHEN e.dst = 'personal' OR e.dst GLOB 'personal-*' THEN 'personal' ELSE 'shared' END) = 'shared');
+END;
+CREATE TRIGGER kb_edges_pod_boundary_update BEFORE UPDATE ON kb_edges BEGIN
+  SELECT RAISE(ABORT, 'pod_boundary: link is not allowed')
+  FROM (SELECT substr(NEW.src_uri, 7, instr(substr(NEW.src_uri, 7), '/') - 1) AS src,
+               substr(NEW.dst_uri, 7, instr(substr(NEW.dst_uri, 7), '/') - 1) AS dst) AS e
+  WHERE e.src <> e.dst AND NOT (
+    coalesce((SELECT kind FROM kb_pods WHERE org_id = NEW.org_id AND slug = e.src),
+             CASE WHEN e.src = 'archway' THEN 'primary' WHEN e.src = 'personal' OR e.src GLOB 'personal-*' THEN 'personal' ELSE 'shared' END) = 'primary'
+    AND coalesce((SELECT kind FROM kb_pods WHERE org_id = NEW.org_id AND slug = e.dst),
+             CASE WHEN e.dst = 'archway' THEN 'primary' WHEN e.dst = 'personal' OR e.dst GLOB 'personal-*' THEN 'personal' ELSE 'shared' END) = 'shared');
+END;
+
 
 CREATE TABLE kb_ingest_quarantine (
   id             TEXT PRIMARY KEY CHECK (length(id) = 36 AND id GLOB '????????-????-7???-[89ab]???-????????????' AND replace(id, '-', '') NOT GLOB '*[^0-9a-f]*'),

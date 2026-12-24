@@ -17,28 +17,35 @@ LANGUAGE sql STABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
   FROM (SELECT NULLIF(btrim(current_setting('app.org_id', true)), '') AS s) AS setting
 $$;
 
+-- Default kind for a pod with no kb_pods row; same as inferPodKind().
 CREATE FUNCTION kb.pod_kind(slug text) RETURNS text
 LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT CASE WHEN slug = 'archway' THEN 'archway'
-              WHEN slug LIKE 'client-%' THEN 'client'
-              WHEN slug LIKE 'personal-%' THEN 'personal' END
+  SELECT CASE WHEN slug = 'archway' THEN 'primary' WHEN slug = 'personal' OR slug LIKE 'personal-%' THEN 'personal' ELSE 'shared' END
 $$;
 
--- Same allowlist as checkPodLink(): same pod, or archway -> client. Never NULL,
--- because a CHECK passes on NULL.
+-- The pod slug of a well-formed pod:// URI, else NULL; same grammar as parsePodUri().
+CREATE FUNCTION kb.pod_of_uri(uri text) RETURNS text
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT CASE WHEN length(uri) <= 600 THEN (regexp_match(uri, '^pod://([a-z][a-z0-9]*(-[a-z0-9]+)*)/(law|evidence)/([a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*)$'))[1] END
+$$;
+
+-- Same rule as podLinkAllowed(): same pod, or primary -> shared. Never NULL,
+-- because a CHECK or an IF passes or skips on NULL.
+CREATE FUNCTION kb.pod_link_allowed_by_kind(src_pod text, src_kind text, dst_pod text, dst_kind text) RETURNS boolean
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT COALESCE(src_pod = dst_pod OR (src_kind = 'primary' AND dst_kind = 'shared'), false)
+$$;
+
+-- checkPodLink() without registered kinds: both URIs well formed, kinds inferred from the slugs.
 CREATE FUNCTION kb.pod_link_allowed(src text, dst text) RETURNS boolean
 LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT COALESCE(
-    length(src) <= 600 AND length(dst) <= 600
-    AND (s[1] = d[1] OR (kb.pod_kind(s[1]) = 'archway' AND kb.pod_kind(d[1]) = 'client')),
-    false)
-  FROM (SELECT regexp_match(src, '^pod://(archway|client-[a-z0-9]+(-[a-z0-9]+)*|personal-[a-z0-9]+(-[a-z0-9]+)*)/(law|evidence)/([a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*)$') AS s,
-               regexp_match(dst, '^pod://(archway|client-[a-z0-9]+(-[a-z0-9]+)*|personal-[a-z0-9]+(-[a-z0-9]+)*)/(law|evidence)/([a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*)$') AS d) AS m
+  SELECT COALESCE(s IS NOT NULL AND d IS NOT NULL AND kb.pod_link_allowed_by_kind(s, kb.pod_kind(s), d, kb.pod_kind(d)), false)
+  FROM (SELECT kb.pod_of_uri(src) AS s, kb.pod_of_uri(dst) AS d) AS m
 $$;
 
 CREATE FUNCTION kb.pod_uris_valid(uris text[]) RETURNS boolean
 LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT COALESCE(bool_and(kb.pod_link_allowed(u, u)), true) FROM unnest(uris) AS u
+  SELECT COALESCE(bool_and(kb.pod_of_uri(u) IS NOT NULL), true) FROM unnest(uris) AS u
 $$;
 
 -- Same verdict as ingestViolation(): 'raw_secret', 'personal_path' or NULL.
@@ -63,12 +70,15 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
 $$;
 
 CREATE TABLE kb.kb_pods (
-  id         uuid PRIMARY KEY DEFAULT uuidv7() CHECK (uuid_extract_version(id) = 7),
-  org_id     uuid NOT NULL DEFAULT kb.current_org_id(),
-  slug       text NOT NULL CHECK (length(slug) <= 64 AND slug ~ '^(archway|client-[a-z0-9]+(-[a-z0-9]+)*|personal-[a-z0-9]+(-[a-z0-9]+)*)$'),
-  kind       text GENERATED ALWAYS AS (kb.pod_kind(slug)) STORED,
-  title      text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 300),
-  created_at timestamptz NOT NULL DEFAULT now(),
+  id          uuid PRIMARY KEY DEFAULT uuidv7() CHECK (uuid_extract_version(id) = 7),
+  org_id      uuid NOT NULL DEFAULT kb.current_org_id(),
+  slug        text NOT NULL CHECK (length(slug) <= 64 AND slug ~ '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'),
+  -- Stored, not derived: a pod's slug never decides what it may link to.
+  kind        text NOT NULL DEFAULT 'shared' CHECK (kind IN ('primary', 'shared', 'personal')),
+  title       text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 300),
+  description text NOT NULL DEFAULT '' CHECK (length(description) <= 500),
+  pod_group   text CHECK (pod_group IS NULL OR length(btrim(pod_group)) BETWEEN 1 AND 100),
+  created_at  timestamptz NOT NULL DEFAULT now(),
   UNIQUE (org_id, id),
   UNIQUE (org_id, slug)
 );
@@ -149,12 +159,12 @@ CREATE TABLE kb.kb_edges (
   created_at      timestamptz NOT NULL DEFAULT now(),
   UNIQUE (org_id, src_document_id, dst_uri, kind),
   FOREIGN KEY (org_id, src_document_id) REFERENCES kb.kb_law_documents (org_id, id) ON DELETE CASCADE,
-  CONSTRAINT kb_edges_pod_boundary CHECK (kb.pod_link_allowed(src_uri, dst_uri))
+  CONSTRAINT kb_edges_pod_uris CHECK (kb.pod_uris_valid(ARRAY[src_uri, dst_uri]))
 );
 CREATE INDEX kb_edges_dst ON kb.kb_edges (org_id, dst_uri);
 
 -- src_uri is derived from the source document, never trusted from the writer,
--- so a client document cannot pose as archway to cross the boundary.
+-- so a shared pod's document cannot pose as the primary pod to cross the boundary.
 CREATE FUNCTION kb.edges_derive_src_uri() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -167,6 +177,30 @@ END
 $$;
 CREATE TRIGGER kb_edges_derive_src_uri BEFORE INSERT OR UPDATE ON kb.kb_edges
   FOR EACH ROW EXECUTE FUNCTION kb.edges_derive_src_uri();
+
+-- Fires after kb_edges_derive_src_uri (same-event triggers run in name
+-- order). Kinds come from the org's kb_pods rows; an unregistered pod gets
+-- kb.pod_kind(). A CHECK cannot read kb_pods, so this is a trigger.
+CREATE FUNCTION kb.enforce_edge_pod_boundary() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  src_pod pg_catalog.text := kb.pod_of_uri(NEW.src_uri);
+  dst_pod pg_catalog.text := kb.pod_of_uri(NEW.dst_uri);
+  src_kind pg_catalog.text := COALESCE((SELECT p.kind FROM kb.kb_pods p WHERE p.org_id = NEW.org_id AND p.slug = src_pod), kb.pod_kind(src_pod));
+  dst_kind pg_catalog.text := COALESCE((SELECT p.kind FROM kb.kb_pods p WHERE p.org_id = NEW.org_id AND p.slug = dst_pod), kb.pod_kind(dst_pod));
+BEGIN
+  IF src_pod IS NULL OR dst_pod IS NULL THEN
+    RAISE EXCEPTION 'pod_boundary: edge URIs must be pod:// URIs' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT kb.pod_link_allowed_by_kind(src_pod, src_kind, dst_pod, dst_kind) THEN
+    RAISE EXCEPTION 'pod_boundary: link from % (%) to % (%) is not allowed', src_pod, src_kind, dst_pod, dst_kind
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER kb_edges_pod_boundary BEFORE INSERT OR UPDATE ON kb.kb_edges
+  FOR EACH ROW EXECUTE FUNCTION kb.enforce_edge_pod_boundary();
 
 -- One-strike dead letter. It stores a hash, never the payload, and has no
 -- retry columns: a quarantined (source_uri, content_sha256) is terminal.

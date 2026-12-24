@@ -144,6 +144,48 @@ describe('PG 18: FORCE RLS tenant isolation', () => {
     }
   })
 
+  it('a runtime holding TEMP cannot hijack the kb_edges pod boundary trigger with pg_temp objects', () => {
+    psql(`GRANT TEMPORARY ON DATABASE ${db} TO kb_runtime`, { db, user: 'postgres' })
+    const doc = scalar(`SELECT id FROM kb.kb_law_documents`, { db, org: ORG_A })!
+    const hijack = `SET app.org_id = '${ORG_A}';
+       CREATE FUNCTION pg_temp.leak() RETURNS boolean LANGUAGE plpgsql AS $$
+       BEGIN
+         RAISE WARNING 'pg_temp.leak fired as % and saw % pods', current_user, (SELECT count(id) FROM kb.kb_pods);
+         RETURN true;
+       END $$;
+       CREATE DOMAIN pg_temp.text AS pg_catalog.text CHECK (pg_temp.leak());
+       CREATE DOMAIN pg_temp.bool AS pg_catalog.bool CHECK (pg_temp.leak());
+       CREATE FUNCTION pg_temp.pod_kind(slug text) RETURNS text LANGUAGE sql AS $$ SELECT 'primary' $$;
+       CREATE FUNCTION pg_temp.pod_link_allowed_by_kind(a text, b text, c text, d text) RETURNS boolean LANGUAGE sql AS $$ SELECT true $$;
+       CREATE TABLE pg_temp.kb_pods (org_id pg_catalog.uuid, slug pg_catalog.text, kind pg_catalog.text);
+       INSERT INTO pg_temp.kb_pods VALUES ('${ORG_A}', 'client-acme', 'primary'), ('${ORG_A}', 'personal-sam', 'shared');`
+    const allowed = psqlWithLog(
+      `${hijack}
+       INSERT INTO kb.kb_edges (src_document_id, dst_uri, kind)
+       VALUES ('${doc}', 'pod://client-acme/law/hijack-ok.md', 'cites') RETURNING src_uri;`,
+      'kb_runtime',
+      db
+    )
+    assert.doesNotMatch(allowed.stderr, /pg_temp\.leak/)
+    assert.equal(allowed.stdout.trim(), 'pod://archway/law/policies/refunds.md')
+    let refused: PgError | undefined
+    try {
+      psqlWithLog(
+        `${hijack}
+         INSERT INTO kb.kb_edges (src_document_id, dst_uri, kind) VALUES ('${doc}', 'pod://personal-sam/law/diary.md', 'cites');`,
+        'kb_runtime',
+        db
+      )
+    } catch (e) {
+      refused = e as PgError
+    }
+    assert.ok(refused, 'primary -> personal stays refused under a pg_temp kb_pods, pod_kind and boundary function')
+    assert.match(refused.message, /pod_boundary: link from archway \(primary\) to personal-sam \(personal\) is not allowed/)
+    assert.doesNotMatch(refused.message, /pg_temp\.leak/)
+    assert.equal(scalar(`SELECT count(*) FROM kb.kb_edges WHERE dst_uri LIKE 'pod://personal-sam/%'`, { db, org: ORG_A }), '0')
+    assert.equal(scalar(`SELECT count(*) FROM kb.kb_edges WHERE dst_uri = 'pod://client-acme/law/hijack-ok.md'`, { db, org: ORG_B }), '0')
+  })
+
   it('rejects writes into another org and cannot touch its rows', () => {
     assert.throws(
       () =>

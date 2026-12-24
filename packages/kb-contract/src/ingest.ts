@@ -1,7 +1,7 @@
 import { chunkSections, type KbChunkDraft } from './chunks.ts'
-import { KbDocumentMeta } from './envelope.ts'
+import { KbDocumentMeta, type PodKinds } from './envelope.ts'
 import { PERSONAL_PATH_PATTERNS, RAW_SECRET_PATTERNS, type RawSecretKind } from './patterns.ts'
-import { checkPodLink, parsePodUri } from './pod-uri.ts'
+import { checkPodLink, inferPodKind, parsePodUri } from './pod-uri.ts'
 
 export const MAX_DOCUMENT_BYTES = 262_144
 export const MAX_CHUNK_BYTES = 32_768
@@ -14,6 +14,8 @@ export interface IngestInput {
   sourceUri: string
   meta: unknown
   body: string
+  /** The org's registered pod kinds. A pod missing here gets inferPodKind(). */
+  podKinds?: PodKinds
 }
 
 export interface QuarantineLedger {
@@ -80,10 +82,11 @@ function judge(input: IngestInput, byteSize: number): Verdict {
   if (secret) return { reason: 'raw_secret', detail: `found a ${secret}; value withheld` }
   if (findPersonalPath(searchable)) return { reason: 'personal_path', detail: 'found a home-directory path' }
 
-  if (doc.scope.startsWith('personal:') && uri.value.podKind !== 'personal') {
+  const podKind = input.podKinds?.[uri.value.pod] ?? inferPodKind(uri.value.pod)
+  if (doc.scope.startsWith('personal:') && podKind !== 'personal') {
     return { reason: 'pod_boundary', detail: 'personal scope outside a personal pod' }
   }
-  const crossing = doc.evidence_refs.find((ref) => !checkPodLink(input.sourceUri, ref).ok)
+  const crossing = doc.evidence_refs.find((ref) => !checkPodLink(input.sourceUri, ref, input.podKinds).ok)
   if (crossing) return { reason: 'pod_boundary', detail: 'evidence_refs link across a forbidden pod boundary' }
   return { document: doc, chunks }
 }

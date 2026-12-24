@@ -276,15 +276,30 @@
           "$ref": "#/$defs/PodSlug"
         },
         "kind": {
-          "type": "string",
-          "enum": [
-            "archway",
-            "client",
-            "personal"
-          ]
+          "$ref": "#/$defs/PodKind"
         },
         "title": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "description": {
+          "default": "",
+          "type": "string",
+          "maxLength": 500
+        },
+        "group": {
+          "description": "A local label such as Clients. Null or absent when unset.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "document_count": {
           "type": "integer",
@@ -1271,15 +1286,23 @@
         "retired"
       ]
     },
+    "PodKind": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "shared",
+        "personal"
+      ]
+    },
     "PodSlug": {
       "type": "string",
       "maxLength": 64,
-      "pattern": "^(archway|client-[a-z0-9]+(-[a-z0-9]+)*|personal-[a-z0-9]+(-[a-z0-9]+)*)$"
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
     },
     "PodUri": {
       "type": "string",
       "maxLength": 600,
-      "pattern": "^pod:\\/\\/(archway|client-[a-z0-9]+(-[a-z0-9]+)*|personal-[a-z0-9]+(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
+      "pattern": "^pod:\\/\\/([a-z][a-z0-9]*(-[a-z0-9]+)*)\\/(law|evidence)\\/([a-z0-9][a-z0-9._-]*(\\/[a-z0-9][a-z0-9._-]*)*)$"
     },
     "PrincipalLens": {
       "type": "object",

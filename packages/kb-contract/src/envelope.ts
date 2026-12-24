@@ -17,7 +17,8 @@ export const LIFECYCLES = ['draft', 'proposed', 'active', 'superseded', 'retired
 export const LANES = ['law', 'evidence'] as const
 export const CLEARANCES = ['general', 'confidential', 'restricted'] as const
 export const INTENTS = ['law', 'evidence', 'both'] as const
-export const POD_KINDS = ['archway', 'client', 'personal'] as const
+/** primary: the org's own pod. shared: a pod primary may cite. personal: sealed. */
+export const POD_KINDS = ['primary', 'shared', 'personal'] as const
 export const EDGE_KINDS = ['cites', 'supersedes', 'governs', 'evidence', 'related'] as const
 /** Action Ledger's canonical decline codes, in ledger order. */
 export const DECLINE_CODES = [
@@ -39,6 +40,10 @@ export const Intent = z.enum(INTENTS).register(kbRegistry, {
   description: 'law = rules that govern; evidence = records that show; both = blend.',
 })
 export const DeclineCode = z.enum(DECLINE_CODES).register(kbRegistry, { id: 'DeclineCode' })
+export const PodKind = z.enum(POD_KINDS).register(kbRegistry, {
+  id: 'PodKind',
+  description: 'primary may cite shared; every other cross-pod link is refused. personal pods are sealed.',
+})
 export const EdgeKind = z.enum(EDGE_KINDS).register(kbRegistry, { id: 'EdgeKind' })
 
 /** Lowercase canonical UUIDv7. Uppercase input is accepted and lowercased. */
@@ -51,7 +56,7 @@ export const Uuidv7 = z
 export const PodSlug = z
   .string()
   .max(POD_SLUG_MAX)
-  .regex(new RegExp(POD_SLUG_RE), 'must be archway, client-<slug> or personal-<slug>')
+  .regex(new RegExp(POD_SLUG_RE), 'must be lowercase kebab-case starting with a letter')
   .register(kbRegistry, { id: 'PodSlug' })
 export const KbPath = z
   .string()
@@ -116,4 +121,9 @@ export type KbDocumentMeta = z.infer<typeof KbDocumentMeta>
 export type Lane = z.infer<typeof Lane>
 export type Intent = z.infer<typeof Intent>
 export type DeclineCode = z.infer<typeof DeclineCode>
-export type PodKind = (typeof POD_KINDS)[number]
+export type PodKind = z.infer<typeof PodKind>
+/** Registered kind per pod slug, as stored in kb_pods.kind. */
+export type PodKinds = Readonly<Record<string, PodKind>>
+
+// The names Archway-AI/archway-kb uses for the same schemas.
+export { PodKind as PodKindSchema, PodSlug as PodSlugSchema, Uuidv7 as Uuidv7Schema }

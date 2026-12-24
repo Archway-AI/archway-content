@@ -18,7 +18,7 @@ const id = (n: number) => `019b4a2e-0000-7000-8000-${hex(n)}`
 function open(): DatabaseSync {
   const db = new DatabaseSync(':memory:')
   db.exec(schema)
-  db.prepare(`INSERT INTO kb_pods (id, org_id, slug, title) VALUES (?, ?, 'archway', 'Archway')`).run(POD, ORG)
+  db.prepare(`INSERT INTO kb_pods (id, org_id, slug, kind, title) VALUES (?, ?, 'archway', 'primary', 'Archway')`).run(POD, ORG)
   db.prepare(
     `INSERT INTO kb_law_documents (id, org_id, pod_id, path, title, type, lifecycle, lane, authority, content_sha256)
      VALUES (?, ?, ?, 'policies/refunds.md', 'Refund policy', 'policy', 'active', 'law', 'role:support', ?)`
@@ -26,7 +26,16 @@ function open(): DatabaseSync {
   return db
 }
 
-const rejects = (fn: () => unknown, why: string) => assert.throws(fn, /constraint failed/, why)
+const rejects = (fn: () => unknown, why: string) => assert.throws(fn, /constraint failed|pod_boundary/, why)
+
+/** Registers each pod with its kind, overriding the default row for archway. */
+function register(db: DatabaseSync, kinds: Record<string, string>, from = 500): void {
+  const upsert = db.prepare(
+    `INSERT INTO kb_pods (id, org_id, slug, kind, title) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (org_id, slug) DO UPDATE SET kind = excluded.kind`
+  )
+  Object.entries(kinds).forEach(([slug, kind], i) => upsert.run(id(from + i), ORG, slug, kind, slug))
+}
 
 describe('SQLite mirror: sqlite_kb_core.sql', () => {
   let db: DatabaseSync
@@ -81,27 +90,67 @@ describe('SQLite mirror: sqlite_kb_core.sql', () => {
     assert.equal(db.prepare(`SELECT count(*) n FROM kb_law_chunks_fts WHERE kb_law_chunks_fts MATCH 'refund'`).get()!.n, 0)
   })
 
-  it('edge CHECK reproduces checkPodLink() on every well-formed fixture link', () => {
-    const insert = db.prepare(
-      `INSERT INTO kb_edges (id, org_id, src_document_id, src_uri, dst_uri, kind) VALUES (?, ?, ?, ?, ?, 'cites')`
-    )
-    cases.links.forEach(({ src, dst, allowed }: { src: string; dst: string; allowed: boolean }, i: number) => {
-      assert.equal(checkPodLink(src, dst).ok, allowed)
-      const run = () => insert.run(id(200 + i), ORG, DOC, src, dst)
+  it('edge triggers reproduce checkPodLink() with registered kinds on every fixture link', () => {
+    cases.links.forEach(({ src, dst, kinds, allowed }: { src: string; dst: string; kinds?: Record<string, string>; allowed: boolean }, i: number) => {
+      const fresh = open()
+      if (kinds) register(fresh, kinds)
+      assert.equal(checkPodLink(src, dst, kinds as never).ok, allowed)
+      const run = () =>
+        fresh
+          .prepare(`INSERT INTO kb_edges (id, org_id, src_document_id, src_uri, dst_uri, kind) VALUES (?, ?, ?, ?, ?, 'cites')`)
+          .run(id(200 + i), ORG, DOC, src, dst)
       if (allowed) run()
       else rejects(run, `${src} -> ${dst}`)
     })
   })
 
-  it('edge CHECK rejects every malformed fixture URI', () => {
+  it('edge CHECK and triggers reject every malformed fixture URI', () => {
     const insert = db.prepare(
       `INSERT INTO kb_edges (id, org_id, src_document_id, src_uri, dst_uri, kind)
        VALUES (?, ?, ?, 'pod://archway/law/a.md', ?, 'cites')`
     )
     cases.uris.forEach(({ uri, valid }: { uri: string; valid: boolean }, i: number) => {
       const run = () => insert.run(id(300 + i), ORG, DOC, uri)
-      if (valid && !uri.startsWith('pod://personal-')) run()
+      if (valid && checkPodLink('pod://archway/law/a.md', uri).ok) run()
       else rejects(run, uri)
+    })
+  })
+
+  it('the update trigger re-checks the boundary with the stored pod kinds', () => {
+    register(db, { 'magic-story': 'primary', 'shopify-docs': 'shared', 'hgv-cdp': 'shared', 'personal-mike': 'personal' })
+    db.prepare(
+      `INSERT INTO kb_edges (id, org_id, src_document_id, src_uri, dst_uri, kind)
+       VALUES (?, ?, ?, 'pod://magic-story/law/a.md', 'pod://shopify-docs/law/b.md', 'cites')`
+    ).run(id(600), ORG, DOC)
+    for (const [src, dst] of [
+      ['pod://magic-story/law/a.md', 'pod://personal-mike/law/b.md'],
+      ['pod://shopify-docs/law/a.md', 'pod://magic-story/law/b.md'],
+      ['pod://hgv-cdp/law/a.md', 'pod://shopify-docs/law/b.md'],
+    ]) {
+      rejects(() => db.prepare(`UPDATE kb_edges SET src_uri = ?, dst_uri = ? WHERE id = ?`).run(src, dst, id(600)), `${src} -> ${dst}`)
+    }
+    assert.equal(db.prepare(`SELECT dst_uri FROM kb_edges WHERE id = ?`).get(id(600))!.dst_uri, 'pod://shopify-docs/law/b.md')
+  })
+
+  it('stores neutral slugs with an explicit kind, a description and an optional group', () => {
+    const insert = db.prepare(`INSERT INTO kb_pods (id, org_id, slug, kind, title, description, pod_group) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    insert.run(id(700), ORG, 'magic-story', 'primary', 'Magic Story', 'Brand law', 'Clients')
+    db.prepare(`INSERT INTO kb_pods (id, org_id, slug, title) VALUES (?, ?, 'hgv-cdp', 'HGV')`).run(id(701), ORG)
+    assert.deepEqual(
+      db.prepare(`SELECT slug, kind, description, pod_group FROM kb_pods WHERE slug <> 'archway' ORDER BY slug`).all().map((r: any) => ({ ...r })),
+      [
+        { slug: 'hgv-cdp', kind: 'shared', description: '', pod_group: null },
+        { slug: 'magic-story', kind: 'primary', description: 'Brand law', pod_group: 'Clients' },
+      ]
+    )
+    const bad: Array<[string, string, string, string | null]> = [
+      ['Archway', 'shared', '', null], ['123', 'shared', '', null], ['-foo', 'shared', '', null], ['foo-', 'shared', '', null],
+      ['foo--bar', 'shared', '', null], ['client-', 'shared', '', null], ['foo_bar', 'shared', '', null], ['foo/bar', 'shared', '', null],
+      ['', 'shared', '', null], ['a'.repeat(65), 'shared', '', null], ['ok', 'client', '', null], ['ok', 'archway', '', null],
+      ['ok', 'shared', 'x'.repeat(501), null], ['ok', 'shared', '', ' '], ['ok', 'shared', '', 'x'.repeat(101)],
+    ]
+    bad.forEach(([slug, kind, description, group], i) => {
+      assert.throws(() => insert.run(id(710 + i), ORG, slug, kind, 'x', description, group), /constraint failed/, `${slug} ${kind}`)
     })
   })
 
