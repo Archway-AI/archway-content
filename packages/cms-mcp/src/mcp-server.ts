@@ -2,7 +2,9 @@
 // Implements initialize, notifications/initialized, ping, tools/list, tools/call, resources/list, and resources/read.
 import type { Readable, Writable } from 'node:stream'
 import { createCmsTools, isToolResultFailure, type CmsToolContext, type CmsToolDefinition } from './tools.ts'
+import { buildEditorialComponentManifest } from './block-ast.ts'
 import { getContentConfigJsonSchema } from './config-v1.ts'
+import { coerceSingleLevelJsonArgs } from './schema.ts'
 import { CMS_COMPONENTS } from './vocabulary.ts'
 
 export const MCP_SERVER_NAME = '@archwayai/cms-mcp'
@@ -111,7 +113,23 @@ export class CmsMcpServer {
         const rawArguments = Object.hasOwn(params, 'arguments') && params.arguments !== undefined
           ? params.arguments
           : {}
-        const parsedArgs = tool.validate(rawArguments)
+        const coercedArgs = coerceSingleLevelJsonArgs(rawArguments, tool.inputSchema)
+        if (!coercedArgs.ok) {
+          return ok({
+            isError: true,
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(
+                  { error: 'invalid_arguments', issues: coercedArgs.issues },
+                  null,
+                  2
+                ),
+              },
+            ],
+          })
+        }
+        const parsedArgs = tool.validate(coercedArgs.data)
         if (!parsedArgs.ok) {
           return ok({
             isError: true,
@@ -177,6 +195,13 @@ export class CmsMcpServer {
                 'Draft 2020-12 JSON Schema for archway.content.config.v1 declarative repository configuration.',
               mimeType: 'application/json',
             },
+            {
+              uri: 'archway://cms/block-ast-manifest',
+              name: 'Block AST Editorial Component Manifest',
+              description:
+                'Editorial archway-component-manifest/1 catalog covering versioned MDX VBlock components, custom CMS components, and default archway-brand-kit/1 tokens.',
+              mimeType: 'application/json',
+            },
           ],
         })
 
@@ -213,6 +238,17 @@ export class CmsMcpServer {
                 uri,
                 mimeType: 'application/json',
                 text: JSON.stringify(getContentConfigJsonSchema(), null, 2),
+              },
+            ],
+          })
+        }
+        if (uri === 'archway://cms/block-ast-manifest') {
+          return ok({
+            contents: [
+              {
+                uri,
+                mimeType: 'application/json',
+                text: JSON.stringify(buildEditorialComponentManifest(), null, 2),
               },
             ],
           })

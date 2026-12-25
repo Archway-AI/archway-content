@@ -58,6 +58,9 @@ export const KNOWN_CONTENT_TOOLS: readonly string[] = [
   'cms_config_validate',
   'cms_config_diff',
   'cms_config_apply',
+  'cms_manifest_get',
+  'cms_skills_get',
+  'cms_document_patch_dry_run',
 ] as const
 
 export const REQUIRED_APPROVAL_CONTENT_TOOLS: readonly string[] = [
