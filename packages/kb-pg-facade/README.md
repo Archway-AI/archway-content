@@ -36,7 +36,7 @@ A `Layer23Provider` lets the host add agent commitments, weather or Action Ledge
 - A new active version that `supersedes` the old one retires it in the same transaction.
 - A refused file rolls back every write it made.
 
-Links in the body and in `evidence_refs` are judged by the org's registered pod kinds (`podKindsIn(tx)`), so a `primary` pod such as `magic-story` may cite a `shared` pod such as `shopify-docs`. A file in a pod registered as `personal` is quarantined as `personal_path`, whatever its slug. The database trigger on `kb_edges` applies the same rule again.
+Links in the body and in `evidence_refs` are judged by the org's registered pod kinds (`podKindsIn(tx)`), so a `primary` pod such as `fieldwork-goods` may cite a `shared` pod such as `shopify-docs`. A file in a pod registered as `personal` is quarantined as `personal_path`, whatever its slug. The database trigger on `kb_edges` applies the same rule again.
 
 ## Pods and lenses
 

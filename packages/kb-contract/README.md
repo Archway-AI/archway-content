@@ -18,7 +18,7 @@ The `archway.kb.v1` contract. One source for every service that reads or writes 
 
 ## Pods
 
-A pod slug is any lowercase kebab-case name that starts with a letter, up to 64 characters: `archway`, `magic-story`, `hgv-cdp`, `vendor-x`. The slug names no owner. What a pod may link to comes from its kind, stored in `kb_pods.kind`:
+A pod slug is any lowercase kebab-case name that starts with a letter, up to 64 characters: `archway`, `fieldwork-goods`, `northwind-cdp`, `vendor-x`. The slug names no owner. What a pod may link to comes from its kind, stored in `kb_pods.kind`:
 
 | Kind | Meaning |
 | --- | --- |

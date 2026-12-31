@@ -117,15 +117,15 @@ describe('SQLite mirror: sqlite_kb_core.sql', () => {
   })
 
   it('the update trigger re-checks the boundary with the stored pod kinds', () => {
-    register(db, { 'magic-story': 'primary', 'shopify-docs': 'shared', 'hgv-cdp': 'shared', 'personal-mike': 'personal' })
+    register(db, { 'fieldwork-goods': 'primary', 'shopify-docs': 'shared', 'northwind-cdp': 'shared', 'personal-alex': 'personal' })
     db.prepare(
       `INSERT INTO kb_edges (id, org_id, src_document_id, src_uri, dst_uri, kind)
-       VALUES (?, ?, ?, 'pod://magic-story/law/a.md', 'pod://shopify-docs/law/b.md', 'cites')`
+       VALUES (?, ?, ?, 'pod://fieldwork-goods/law/a.md', 'pod://shopify-docs/law/b.md', 'cites')`
     ).run(id(600), ORG, DOC)
     for (const [src, dst] of [
-      ['pod://magic-story/law/a.md', 'pod://personal-mike/law/b.md'],
-      ['pod://shopify-docs/law/a.md', 'pod://magic-story/law/b.md'],
-      ['pod://hgv-cdp/law/a.md', 'pod://shopify-docs/law/b.md'],
+      ['pod://fieldwork-goods/law/a.md', 'pod://personal-alex/law/b.md'],
+      ['pod://shopify-docs/law/a.md', 'pod://fieldwork-goods/law/b.md'],
+      ['pod://northwind-cdp/law/a.md', 'pod://shopify-docs/law/b.md'],
     ]) {
       rejects(() => db.prepare(`UPDATE kb_edges SET src_uri = ?, dst_uri = ? WHERE id = ?`).run(src, dst, id(600)), `${src} -> ${dst}`)
     }
@@ -134,13 +134,13 @@ describe('SQLite mirror: sqlite_kb_core.sql', () => {
 
   it('stores neutral slugs with an explicit kind, a description and an optional group', () => {
     const insert = db.prepare(`INSERT INTO kb_pods (id, org_id, slug, kind, title, description, pod_group) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    insert.run(id(700), ORG, 'magic-story', 'primary', 'Magic Story', 'Brand law', 'Clients')
-    db.prepare(`INSERT INTO kb_pods (id, org_id, slug, title) VALUES (?, ?, 'hgv-cdp', 'HGV')`).run(id(701), ORG)
+    insert.run(id(700), ORG, 'fieldwork-goods', 'primary', 'Fieldwork Goods', 'Brand law', 'Clients')
+    db.prepare(`INSERT INTO kb_pods (id, org_id, slug, title) VALUES (?, ?, 'northwind-cdp', 'Northwind')`).run(id(701), ORG)
     assert.deepEqual(
       db.prepare(`SELECT slug, kind, description, pod_group FROM kb_pods WHERE slug <> 'archway' ORDER BY slug`).all().map((r: any) => ({ ...r })),
       [
-        { slug: 'hgv-cdp', kind: 'shared', description: '', pod_group: null },
-        { slug: 'magic-story', kind: 'primary', description: 'Brand law', pod_group: 'Clients' },
+        { slug: 'fieldwork-goods', kind: 'primary', description: 'Brand law', pod_group: 'Clients' },
+        { slug: 'northwind-cdp', kind: 'shared', description: '', pod_group: null },
       ]
     )
     const bad: Array<[string, string, string, string | null]> = [

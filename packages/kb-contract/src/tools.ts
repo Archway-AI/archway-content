@@ -230,7 +230,7 @@ export const KB_MCP_TOOLS = [
   },
 ] as const
 
-// ---- HTTP-only shapes (Keystone Studio) ----
+// ---- HTTP-only shapes (Knowledge Studio) ----
 
 export const PrincipalLens = reg(
   z.strictObject({ principal: z.string().min(1).max(200), scopes: z.array(Scope).min(1).max(50), clearance: Clearance }),
