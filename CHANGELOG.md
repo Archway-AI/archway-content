@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- **`@archwayai/cms-mcp@1.0.2`**: Version bumped in workspace metadata for OIDC Trusted Publishing validation, pending npm publication. `1.0.1` remains the latest live release on `registry.npmjs.org`.
+
 ## docs-ui 1.3.0 (2026-12-22)
 
 - **`@archwayai/docs-ui@1.3.0`**: Added the `@archwayai/docs-ui/help` subpath (`HelpHero`, `HelpSearchField`, `HelpIntentRow`, `HelpCategoryGrid`, `HelpSection`, `HelpSupport` with `href` and `onEscalate`, and `ds-help.css` styles) for white-label multi-tenant Help Center portals with zero hardcoded brand styling.
@@ -14,7 +18,7 @@
 
 ## 2026-12-17 OIDC Trusted Publishing Release
 
-- **`@archwayai/cms-core@1.1.1`**, **`@archwayai/mdx-blocks@1.0.1`**, and **`@archwayai/cms-mcp@1.0.2`**: Patch releases published via GitHub Actions OIDC Trusted Publishing with SLSA v1 provenance.
+- **`@archwayai/cms-core@1.1.1`** and **`@archwayai/mdx-blocks@1.0.1`**: Patch releases published via GitHub Actions OIDC Trusted Publishing with SLSA v1 provenance.
 
 ## docs-ui 1.1.1 (2026-12-17)
 

@@ -96,7 +96,7 @@ describe('kb-contract: document envelope', () => {
 
 describe('kb-contract: neutral pod slugs and kinds', () => {
   it('accepts any lowercase kebab-case slug and rejects everything else', () => {
-    for (const slug of ['archway', 'magic-story', 'hgv-cdp', 'client-acme', 'personal-mike', 'vendor-x', 'a', 'team-1', 'a'.repeat(64)]) {
+    for (const slug of ['archway', 'fieldwork-goods', 'northwind-cdp', 'client-acme', 'personal-alex', 'vendor-x', 'a', 'team-1', 'a'.repeat(64)]) {
       assert.equal(PodSlug.safeParse(slug).success, true, slug)
     }
     for (const slug of ['Archway', '123', '-foo', 'foo-', 'foo--bar', 'client-', 'foo_bar', 'foo/bar', '', 'a'.repeat(65)]) {
@@ -114,16 +114,16 @@ describe('kb-contract: neutral pod slugs and kinds', () => {
     assert.deepEqual([...POD_KINDS], ['primary', 'shared', 'personal'])
     assert.deepEqual(PodKind.options, ['primary', 'shared', 'personal'])
     const inferred = Object.fromEntries(
-      ['archway', 'personal', 'personal-mike', 'magic-story', 'hgv-cdp', 'client-acme', 'personalmike', 'archway-x'].map((s) => [s, inferPodKind(s)])
+      ['archway', 'personal', 'personal-alex', 'fieldwork-goods', 'northwind-cdp', 'client-acme', 'personalalex', 'archway-x'].map((s) => [s, inferPodKind(s)])
     )
     assert.deepEqual(inferred, {
       archway: 'primary',
       personal: 'personal',
-      'personal-mike': 'personal',
-      'magic-story': 'shared',
-      'hgv-cdp': 'shared',
+      'personal-alex': 'personal',
+      'fieldwork-goods': 'shared',
+      'northwind-cdp': 'shared',
       'client-acme': 'shared',
-      personalmike: 'shared',
+      personalalex: 'shared',
       'archway-x': 'shared',
     })
     assert.equal(podKindOf, inferPodKind, 'podKindOf stays as the backwards-compatible name')
@@ -155,9 +155,9 @@ describe('kb-contract: pod:// URIs and the one-way boundary', () => {
       ok: true,
       value: { pod: 'client-acme', podKind: 'shared', lane: 'evidence', path: 'tickets/t-1.md' },
     })
-    assert.deepEqual(parsePodUri('pod://magic-story/law/brand/voice.md'), {
+    assert.deepEqual(parsePodUri('pod://fieldwork-goods/law/brand/voice.md'), {
       ok: true,
-      value: { pod: 'magic-story', podKind: 'shared', lane: 'law', path: 'brand/voice.md' },
+      value: { pod: 'fieldwork-goods', podKind: 'shared', lane: 'law', path: 'brand/voice.md' },
     })
     assert.equal(parsePodUri(`pod://a/law/${'x'.repeat(600)}`).ok, false, 'longer than POD_URI_MAX')
   })
@@ -169,17 +169,17 @@ describe('kb-contract: pod:// URIs and the one-way boundary', () => {
   })
 
   it('lets a registered kind override the slug default in both directions', () => {
-    const src = 'pod://magic-story/law/a.md'
+    const src = 'pod://fieldwork-goods/law/a.md'
     const dst = 'pod://shopify-docs/law/b.md'
     assert.deepEqual(checkPodLink(src, dst), { ok: false, reason: 'link_not_allowed' }, 'both infer shared')
-    assert.deepEqual(checkPodLink(src, dst, { 'magic-story': 'primary' }), { ok: true })
+    assert.deepEqual(checkPodLink(src, dst, { 'fieldwork-goods': 'primary' }), { ok: true })
     assert.deepEqual(checkPodLink('pod://archway/law/a.md', dst, { archway: 'shared' }), { ok: false, reason: 'link_not_allowed' })
-    assert.deepEqual(checkPodLink(src, 'pod://magic-story/law/../b.md', { 'magic-story': 'primary' }), { ok: false, reason: 'malformed_uri' })
+    assert.deepEqual(checkPodLink(src, 'pod://fieldwork-goods/law/../b.md', { 'fieldwork-goods': 'primary' }), { ok: false, reason: 'malformed_uri' })
   })
 })
 
 describe('kb-contract: KbBase metadata', () => {
-  const base = { id: '019b4a2e-7c1d-7a3b-8f00-0000000000aa', slug: 'magic-story', kind: 'primary', title: 'Magic Story', document_count: 3 }
+  const base = { id: '019b4a2e-7c1d-7a3b-8f00-0000000000aa', slug: 'fieldwork-goods', kind: 'primary', title: 'Fieldwork Goods', document_count: 3 }
 
   it('returns description as a string and group as an optional label', () => {
     assert.deepEqual(KbBase.parse(base), { ...base, description: '' })
@@ -191,7 +191,7 @@ describe('kb-contract: KbBase metadata', () => {
     const bad = [
       { ...base, kind: 'client' },
       { ...base, kind: 'archway' },
-      { ...base, slug: 'Magic-Story' },
+      { ...base, slug: 'Fieldwork-Goods' },
       { ...base, title: '' },
       { ...base, title: 'x'.repeat(301) },
       { ...base, description: 'x'.repeat(501) },
@@ -277,18 +277,18 @@ describe('kb-contract: ingestion guard', () => {
   it('judges evidence_refs and personal scope by the registered pod kinds', async () => {
     const never = { isQuarantined: () => false }
     const meta = { ...validMeta(), evidence_refs: ['pod://shopify-docs/law/api/orders.md'] }
-    const input = { sourceUri: 'pod://magic-story/law/policies/refunds.md', meta, body: 'x' }
+    const input = { sourceUri: 'pod://fieldwork-goods/law/policies/refunds.md', meta, body: 'x' }
     const inferred = await planIngest(input, never)
     assert.equal(inferred.kind === 'quarantine' && inferred.reason, 'pod_boundary', 'shared -> shared by default')
-    const registered = await planIngest({ ...input, podKinds: { 'magic-story': 'primary', 'shopify-docs': 'shared' } }, never)
+    const registered = await planIngest({ ...input, podKinds: { 'fieldwork-goods': 'primary', 'shopify-docs': 'shared' } }, never)
     assert.equal(registered.kind, 'accept')
     const reverse = await planIngest(
-      { ...input, sourceUri: 'pod://shopify-docs/law/policies/refunds.md', meta: { ...meta, evidence_refs: ['pod://magic-story/law/a.md'] }, podKinds: { 'magic-story': 'primary' } },
+      { ...input, sourceUri: 'pod://shopify-docs/law/policies/refunds.md', meta: { ...meta, evidence_refs: ['pod://fieldwork-goods/law/a.md'] }, podKinds: { 'fieldwork-goods': 'primary' } },
       never
     )
     assert.equal(reverse.kind === 'quarantine' && reverse.reason, 'pod_boundary')
-    const personal = { ...input, meta: { ...validMeta(), scope: 'personal:mike', evidence_refs: [] }, sourceUri: 'pod://mike-notes/law/policies/refunds.md' }
-    const sealed = await planIngest({ ...personal, podKinds: { 'mike-notes': 'personal' } }, never)
+    const personal = { ...input, meta: { ...validMeta(), scope: 'personal:alex', evidence_refs: [] }, sourceUri: 'pod://alex-notes/law/policies/refunds.md' }
+    const sealed = await planIngest({ ...personal, podKinds: { 'alex-notes': 'personal' } }, never)
     assert.equal(sealed.kind, 'accept', 'personal scope belongs in a pod registered as personal')
     const open = await planIngest(personal, never)
     assert.equal(open.kind === 'quarantine' && open.reason, 'pod_boundary')
@@ -395,7 +395,7 @@ describe('kb-contract: generated JSON artifacts', () => {
     )
   })
 
-  it('OpenAPI 3.1 document covers every Keystone Studio route with resolvable refs', () => {
+  it('OpenAPI 3.1 document covers every Knowledge Studio route with resolvable refs', () => {
     const doc = artifacts['openapi-kb-v1.json'] as Record<string, any>
     assert.equal(doc.openapi, '3.1.0')
     const routes = Object.entries(doc.paths).flatMap(([path, ops]) =>

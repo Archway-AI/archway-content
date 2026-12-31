@@ -67,7 +67,7 @@ describe('PG 18: pod:// boundary and ingestion guard', () => {
   })
 
   it('kb.pod_kind() and kb.pod_link_allowed_by_kind() match inferPodKind() and podLinkAllowed()', () => {
-    for (const slug of ['archway', 'personal', 'personal-mike', 'magic-story', 'hgv-cdp', 'client-acme', 'personalmike']) {
+    for (const slug of ['archway', 'personal', 'personal-alex', 'fieldwork-goods', 'northwind-cdp', 'client-acme', 'personalalex']) {
       assert.equal(scalar(`SELECT kb.pod_kind(${lit(slug)})`, as), inferPodKind(slug), slug)
     }
     const kinds = ['primary', 'shared', 'personal']
@@ -115,45 +115,45 @@ describe('PG 18: pod:// boundary and ingestion guard', () => {
 
   it('enforces kinds stored in kb_pods for neutral slugs, for the runtime role, on insert and update', () => {
     psql(
-      `${registerPod('magic-story', 'primary')} ${registerPod('shopify-docs', 'shared')}
-       INSERT INTO kb.kb_pods (slug, title) VALUES ('hgv-cdp', 'HGV CDP');
-       ${registerPod('personal-mike', 'personal')} ${registerPod('mike-notes', 'personal')}`,
+      `${registerPod('fieldwork-goods', 'primary')} ${registerPod('shopify-docs', 'shared')}
+       INSERT INTO kb.kb_pods (slug, title) VALUES ('northwind-cdp', 'Northwind CDP');
+       ${registerPod('personal-alex', 'personal')} ${registerPod('alex-notes', 'personal')}`,
       owner
     )
-    assert.equal(scalar(`SELECT kind FROM kb.kb_pods WHERE slug = 'hgv-cdp'`, as), 'shared', 'kind defaults to shared')
-    const magic = docIn('magic-story', 'brand/voice.md')
+    assert.equal(scalar(`SELECT kind FROM kb.kb_pods WHERE slug = 'northwind-cdp'`, as), 'shared', 'kind defaults to shared')
+    const fieldwork = docIn('fieldwork-goods', 'brand/voice.md')
     const shopify = docIn('shopify-docs', 'api/orders.md')
-    const hgv = docIn('hgv-cdp', 'segments/q3.md', as, 'evidence')
-    assert.deepEqual(edgeFrom(magic, 'pod://shopify-docs/law/api/orders.md'), [['pod://magic-story/law/brand/voice.md']])
-    assert.deepEqual(edgeFrom(magic, 'pod://hgv-cdp/evidence/segments/q3.md'), [['pod://magic-story/law/brand/voice.md']])
-    assert.deepEqual(edgeFrom(magic, 'pod://unregistered/law/x.md'), [['pod://magic-story/law/brand/voice.md']], 'unregistered falls back to shared')
-    assert.deepEqual(edgeFrom(hgv, 'pod://hgv-cdp/law/x.md'), [['pod://hgv-cdp/evidence/segments/q3.md']], 'same pod')
+    const northwind = docIn('northwind-cdp', 'segments/q3.md', as, 'evidence')
+    assert.deepEqual(edgeFrom(fieldwork, 'pod://shopify-docs/law/api/orders.md'), [['pod://fieldwork-goods/law/brand/voice.md']])
+    assert.deepEqual(edgeFrom(fieldwork, 'pod://northwind-cdp/evidence/segments/q3.md'), [['pod://fieldwork-goods/law/brand/voice.md']])
+    assert.deepEqual(edgeFrom(fieldwork, 'pod://unregistered/law/x.md'), [['pod://fieldwork-goods/law/brand/voice.md']], 'unregistered falls back to shared')
+    assert.deepEqual(edgeFrom(northwind, 'pod://northwind-cdp/law/x.md'), [['pod://northwind-cdp/evidence/segments/q3.md']], 'same pod')
     const refused: Array<[string, string, string]> = [
-      [shopify, 'pod://magic-story/law/brand/voice.md', 'shopify-docs (shared) to magic-story (primary)'],
-      [hgv, 'pod://shopify-docs/law/api/orders.md', 'hgv-cdp (shared) to shopify-docs (shared)'],
-      [magic, 'pod://personal-mike/law/diary.md', 'magic-story (primary) to personal-mike (personal)'],
-      [magic, 'pod://mike-notes/law/diary.md', 'magic-story (primary) to mike-notes (personal)'],
-      [magic, 'pod://personal-zoe/law/diary.md', 'magic-story (primary) to personal-zoe (personal)'],
-      [magic, 'pod://archway/law/pricing.md', 'magic-story (primary) to archway (primary)'],
+      [shopify, 'pod://fieldwork-goods/law/brand/voice.md', 'shopify-docs (shared) to fieldwork-goods (primary)'],
+      [northwind, 'pod://shopify-docs/law/api/orders.md', 'northwind-cdp (shared) to shopify-docs (shared)'],
+      [fieldwork, 'pod://personal-alex/law/diary.md', 'fieldwork-goods (primary) to personal-alex (personal)'],
+      [fieldwork, 'pod://alex-notes/law/diary.md', 'fieldwork-goods (primary) to alex-notes (personal)'],
+      [fieldwork, 'pod://personal-zoe/law/diary.md', 'fieldwork-goods (primary) to personal-zoe (personal)'],
+      [fieldwork, 'pod://archway/law/pricing.md', 'fieldwork-goods (primary) to archway (primary)'],
     ]
     for (const [doc, dst, words] of refused) {
       assert.throws(() => edgeFrom(doc, dst), (e: PgError) => isBoundary(e) && e.message.includes(`link from ${words} is not allowed`), words)
     }
     const edge = scalar(`SELECT id FROM kb.kb_edges WHERE dst_uri = 'pod://shopify-docs/law/api/orders.md'`, as)!
-    assert.throws(() => psql(`UPDATE kb.kb_edges SET dst_uri = 'pod://personal-mike/law/x.md' WHERE id = '${edge}'`, as), isBoundary)
-    assert.throws(() => psql(`UPDATE kb.kb_edges SET src_document_id = '${shopify}', dst_uri = 'pod://magic-story/law/x.md' WHERE id = '${edge}'`, as), isBoundary)
+    assert.throws(() => psql(`UPDATE kb.kb_edges SET dst_uri = 'pod://personal-alex/law/x.md' WHERE id = '${edge}'`, as), isBoundary)
+    assert.throws(() => psql(`UPDATE kb.kb_edges SET src_document_id = '${shopify}', dst_uri = 'pod://fieldwork-goods/law/x.md' WHERE id = '${edge}'`, as), isBoundary)
     assert.equal(scalar(`SELECT dst_uri FROM kb.kb_edges WHERE id = '${edge}'`, as), 'pod://shopify-docs/law/api/orders.md')
   })
 
   it('reads kinds from the writing org only: a kind registered in one org never applies in another', () => {
     const b = { db, org: ORG_B }
-    psql(`${registerPod('archway', 'shared')} ${registerPod('client-acme', 'shared')} ${registerPod('magic-story', 'shared')}`, { ...owner, org: ORG_B })
+    psql(`${registerPod('archway', 'shared')} ${registerPod('client-acme', 'shared')} ${registerPod('fieldwork-goods', 'shared')}`, { ...owner, org: ORG_B })
     const bArchway = docIn('archway', 'pricing.md', b)
-    const bMagic = docIn('magic-story', 'brand/voice.md', b)
+    const bFieldwork = docIn('fieldwork-goods', 'brand/voice.md', b)
     assert.throws(() => edgeFrom(bArchway, 'pod://client-acme/law/sla.md', b), isBoundary, 'a stored kind beats the archway default')
-    assert.throws(() => edgeFrom(bMagic, 'pod://shopify-docs/law/api/orders.md', b), isBoundary, 'org A registered magic-story as primary, org B did not')
+    assert.throws(() => edgeFrom(bFieldwork, 'pod://shopify-docs/law/api/orders.md', b), isBoundary, 'org A registered fieldwork-goods as primary, org B did not')
     assert.throws(
-      () => edgeFrom(bMagic, 'pod://shopify-docs/law/api/orders.md', { db, user: 'postgres', org: ORG_B }),
+      () => edgeFrom(bFieldwork, 'pod://shopify-docs/law/api/orders.md', { db, user: 'postgres', org: ORG_B }),
       isBoundary,
       'a superuser bypasses RLS, so only the trigger org_id predicate keeps org A kinds out'
     )
