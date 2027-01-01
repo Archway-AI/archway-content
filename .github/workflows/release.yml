@@ -59,9 +59,10 @@ jobs:
             export NPM_CONFIG_USERCONFIG="$NPMRC_FILE"
           fi
           echo "Using npm $(npm --version) (OIDC URL present: $([ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] && echo yes || echo no), auth mode: $([ -n "$NPM_TOKEN" ] && echo token || echo oidc))"
+          PUBLISHED_IN_RUN=""
           publish_one() {
             local dir="$1"
-            local name version published tarball readme_bytes
+            local name version published tarball readme_bytes dep_entries dep_name dep_range dep_published max_attempts attempt missing_dep
             name=$(node -p "JSON.parse(require('node:fs').readFileSync('$dir/package.json', 'utf8')).name")
             version=$(node -p "JSON.parse(require('node:fs').readFileSync('$dir/package.json', 'utf8')).version")
             echo "=== Checking ${name}@${version} ($dir) ==="
@@ -85,12 +86,55 @@ jobs:
               exit 1
             fi
             echo "Verified ${name}@${version} tarball package/README.md (${readme_bytes} bytes)"
+            dep_entries=$(tar -xOf "$tarball" package/package.json | node -e '
+              const pkg = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+              for (const [dep, range] of Object.entries(pkg.dependencies ?? {})) {
+                if (dep.startsWith("@archwayai/")) {
+                  process.stdout.write(`${dep}\t${range}\n`);
+                }
+              }
+            ')
+            if [ -n "$dep_entries" ]; then
+              missing_dep=0
+              while IFS=$'\t' read -r dep_name dep_range; do
+                [ -z "$dep_name" ] && continue
+                if [ "$DRY_RUN" = "true" ] && [ "$TARGET" = "all" ] && [[ " ${PUBLISHED_IN_RUN} " == *" ${dep_name} "* ]]; then
+                  echo "Dependency ${dep_name}@${dep_range} scheduled earlier in this all-packages dry-run"
+                  continue
+                fi
+                max_attempts=1
+                if [ "$DRY_RUN" != "true" ] && [ "$TARGET" = "all" ] && [[ " ${PUBLISHED_IN_RUN} " == *" ${dep_name} "* ]]; then
+                  max_attempts=5
+                fi
+                dep_published=""
+                for ((attempt = 1; attempt <= max_attempts; attempt++)); do
+                  if dep_published=$(npm view "${dep_name}@${dep_range}" version --registry https://registry.npmjs.org 2>/dev/null) && [ -n "${dep_published//[[:space:]]/}" ]; then
+                    break
+                  fi
+                  dep_published=""
+                  if [ "$attempt" -lt "$max_attempts" ]; then
+                    echo "Waiting for newly published ${dep_name}@${dep_range} on registry.npmjs.org (attempt ${attempt}/${max_attempts})..."
+                    sleep 3
+                  fi
+                done
+                if [ -z "$dep_published" ]; then
+                  echo "ERROR: ${name}@${version} depends on ${dep_name}@${dep_range}, which is not yet published on registry.npmjs.org. Publish ${dep_name} first (or run with package=all)." >&2
+                  missing_dep=1
+                else
+                  echo "Verified dependency ${dep_name}@${dep_range} on registry.npmjs.org"
+                fi
+              done <<< "$dep_entries"
+              if [ "$missing_dep" -ne 0 ]; then
+                exit 1
+              fi
+            fi
             echo "=== Publishing ${name}@${version} ($tarball) via native npm CLI ==="
             if [ "$DRY_RUN" = "true" ]; then
               npm publish "$tarball" --access public --registry https://registry.npmjs.org --dry-run
             else
               npm publish "$tarball" --access public --provenance --registry https://registry.npmjs.org --loglevel verbose
             fi
+            PUBLISHED_IN_RUN="${PUBLISHED_IN_RUN:+${PUBLISHED_IN_RUN} }${name}"
           }
           if [ "$TARGET" = "all" ] || [ "$TARGET" = "cms-core" ]; then
             publish_one packages/cms-core
