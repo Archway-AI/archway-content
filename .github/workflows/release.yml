@@ -3,8 +3,18 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      package:
+        description: "Package to publish"
+        type: choice
+        options:
+          - all
+          - cms-core
+          - docs-ui
+          - mdx-blocks
+          - cms-mcp
+        default: all
       dry_run:
-        description: 'Run publish --dry-run only (do not publish to npm)'
+        description: "Run npm publish --dry-run only (do not publish to npm)"
         type: boolean
         default: true
 
@@ -12,9 +22,13 @@ permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish:
-    name: Publish @archwayai/* content packages
+    name: Publish @archwayai/${{ inputs.package }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: npm-publish
@@ -26,28 +40,111 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run verify
-      - name: Publish packages in dependency order (OIDC Trusted Publisher or NPM_TOKEN)
+      - name: Publish package(s) in dependency order (OIDC Trusted Publisher or optional NPM_TOKEN)
         env:
           DRY_RUN: ${{ inputs.dry_run }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TARGET: ${{ inputs.package }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          for pkg in packages/cms-core packages/docs-ui packages/mdx-blocks packages/cms-mcp; do
-            name=$(node -p "JSON.parse(require('node:fs').readFileSync('$pkg/package.json', 'utf8')).name")
-            version=$(node -p "JSON.parse(require('node:fs').readFileSync('$pkg/package.json', 'utf8')).version")
-            echo "=== Checking ${name}@${version} ($pkg) ==="
+          set -euo pipefail
+          unset NODE_AUTH_TOKEN NPM_CONFIG_USERCONFIG
+          PACK_DIR="$(mktemp -d)"
+          trap 'rm -rf "$PACK_DIR"' EXIT
+          if [ -n "$NPM_TOKEN" ]; then
+            NPMRC_FILE="$PACK_DIR/.npmrc"
+            (umask 077 && printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" > "$NPMRC_FILE")
+            export NPM_CONFIG_USERCONFIG="$NPMRC_FILE"
+          fi
+          echo "Using npm $(npm --version) (OIDC URL present: $([ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] && echo yes || echo no), auth mode: $([ -n "$NPM_TOKEN" ] && echo token || echo oidc))"
+          PUBLISHED_IN_RUN=""
+          publish_one() {
+            local dir="$1"
+            local name version published tarball readme_bytes dep_entries dep_name dep_range dep_published max_attempts attempt missing_dep
+            name=$(node -p "JSON.parse(require('node:fs').readFileSync('$dir/package.json', 'utf8')).name")
+            version=$(node -p "JSON.parse(require('node:fs').readFileSync('$dir/package.json', 'utf8')).version")
+            echo "=== Checking ${name}@${version} ($dir) ==="
             published=$(npm view "${name}@${version}" version --registry https://registry.npmjs.org 2>/dev/null || true)
             if [ "$published" = "$version" ]; then
               echo "Skipping ${name}@${version} (already published on registry.npmjs.org)"
-              continue
+              return
             fi
-            echo "=== Publishing ${name}@${version} ($pkg) ==="
+            echo "=== Packing ${name}@${version} ($dir) ==="
+            tarball=$(cd "$dir" && pnpm pack --pack-destination "$PACK_DIR" | grep -E '\.tgz$' | tail -n 1)
+            if [ -n "$tarball" ] && [ ! -f "$tarball" ] && [ -f "$PACK_DIR/$(basename "$tarball")" ]; then
+              tarball="$PACK_DIR/$(basename "$tarball")"
+            fi
+            if [ -z "$tarball" ] || [ ! -f "$tarball" ]; then
+              echo "ERROR: pnpm pack did not produce a tarball for ${name}@${version} ($dir)" >&2
+              exit 1
+            fi
+            readme_bytes=$(tar -xOf "$tarball" package/README.md | wc -c | tr -d '[:space:]')
+            if [ -z "$readme_bytes" ] || [ "$readme_bytes" -le 100 ]; then
+              echo "ERROR: ${name}@${version} tarball package/README.md is missing or <= 100 bytes (${readme_bytes:-0} bytes)" >&2
+              exit 1
+            fi
+            echo "Verified ${name}@${version} tarball package/README.md (${readme_bytes} bytes)"
+            dep_entries=$(tar -xOf "$tarball" package/package.json | node -e '
+              const pkg = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+              for (const [dep, range] of Object.entries(pkg.dependencies ?? {})) {
+                if (dep.startsWith("@archwayai/")) {
+                  process.stdout.write(`${dep}\t${range}\n`);
+                }
+              }
+            ')
+            if [ -n "$dep_entries" ]; then
+              missing_dep=0
+              while IFS=$'\t' read -r dep_name dep_range; do
+                [ -z "$dep_name" ] && continue
+                if [ "$DRY_RUN" = "true" ] && [ "$TARGET" = "all" ] && [[ " ${PUBLISHED_IN_RUN} " == *" ${dep_name} "* ]]; then
+                  echo "Dependency ${dep_name}@${dep_range} scheduled earlier in this all-packages dry-run"
+                  continue
+                fi
+                max_attempts=1
+                if [ "$DRY_RUN" != "true" ] && [ "$TARGET" = "all" ] && [[ " ${PUBLISHED_IN_RUN} " == *" ${dep_name} "* ]]; then
+                  max_attempts=5
+                fi
+                dep_published=""
+                for ((attempt = 1; attempt <= max_attempts; attempt++)); do
+                  if dep_published=$(npm view "${dep_name}@${dep_range}" version --registry https://registry.npmjs.org 2>/dev/null) && [ -n "${dep_published//[[:space:]]/}" ]; then
+                    break
+                  fi
+                  dep_published=""
+                  if [ "$attempt" -lt "$max_attempts" ]; then
+                    echo "Waiting for newly published ${dep_name}@${dep_range} on registry.npmjs.org (attempt ${attempt}/${max_attempts})..."
+                    sleep 3
+                  fi
+                done
+                if [ -z "$dep_published" ]; then
+                  echo "ERROR: ${name}@${version} depends on ${dep_name}@${dep_range}, which is not yet published on registry.npmjs.org. Publish ${dep_name} first (or run with package=all)." >&2
+                  missing_dep=1
+                else
+                  echo "Verified dependency ${dep_name}@${dep_range} on registry.npmjs.org"
+                fi
+              done <<< "$dep_entries"
+              if [ "$missing_dep" -ne 0 ]; then
+                exit 1
+              fi
+            fi
+            echo "=== Publishing ${name}@${version} ($tarball) via native npm CLI ==="
             if [ "$DRY_RUN" = "true" ]; then
-              pnpm --dir "$pkg" publish --access public --no-git-checks --embed-readme --dry-run
+              npm publish "$tarball" --access public --registry https://registry.npmjs.org --dry-run
             else
-              pnpm --dir "$pkg" publish --access public --no-git-checks --embed-readme --provenance
+              npm publish "$tarball" --access public --provenance --registry https://registry.npmjs.org --loglevel verbose
             fi
-          done
+            PUBLISHED_IN_RUN="${PUBLISHED_IN_RUN:+${PUBLISHED_IN_RUN} }${name}"
+          }
+          if [ "$TARGET" = "all" ] || [ "$TARGET" = "cms-core" ]; then
+            publish_one packages/cms-core
+          fi
+          if [ "$TARGET" = "all" ] || [ "$TARGET" = "docs-ui" ]; then
+            publish_one packages/docs-ui
+          fi
+          if [ "$TARGET" = "all" ] || [ "$TARGET" = "mdx-blocks" ]; then
+            publish_one packages/mdx-blocks
+          fi
+          if [ "$TARGET" = "all" ] || [ "$TARGET" = "cms-mcp" ]; then
+            publish_one packages/cms-mcp
+          fi
