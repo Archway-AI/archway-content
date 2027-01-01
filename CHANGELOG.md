@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **`@archwayai/docs-ui@1.3.1`** and **`@archwayai/mdx-blocks@1.0.2`**: Patch version bumps for README-embedded npm release; upgraded `.github/workflows/release.yml` to `pnpm pack` + native `npm publish --provenance` with per-package selection and a tarball `package/README.md` byte-size check.
 - **`@archwayai/cms-mcp@1.0.2`**: Version bumped in workspace metadata for OIDC Trusted Publishing validation, pending npm publication. `1.0.1` remains the latest live release on `registry.npmjs.org`.
 
 ## docs-ui 1.3.0 (2026-12-22)
