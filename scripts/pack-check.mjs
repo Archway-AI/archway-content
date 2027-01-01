@@ -103,6 +103,16 @@ try {
     assert.ok(rels.includes('LICENSE'), `${pkg.name} tarball missing LICENSE`)
     assert.ok(rels.includes('NOTICE'), `${pkg.name} tarball missing NOTICE`)
     assert.ok(rels.includes('README.md'), `${pkg.name} tarball missing README.md`)
+    const readmeText = readFileSync(join(pkgRoot, 'README.md'), 'utf8')
+    assert.ok(
+      Buffer.byteLength(readmeText, 'utf8') > 500,
+      `${pkg.name} tarball README.md must exceed 500 bytes`
+    )
+    assert.equal(
+      manifest.readme,
+      readmeText,
+      `${pkg.name} packed package.json missing embedded readme for registry publish`
+    )
 
     // Hygiene scan across every shipped file in the tarball
     for (const file of files) {

@@ -1,6 +1,6 @@
-# `@archwayai/cms-mcp`
+# @archwayai/cms-mcp
 
-Agent-first, **Apache-2.0** Model Context Protocol (MCP) JSON-RPC 2.0 `stdio` server and `archway-cms` CLI built directly over [`@archwayai/cms-core`](../cms-core) and [`@archwayai/mdx-blocks`](../mdx-blocks).
+Zero-third-party-dependency Apache-2.0 Model Context Protocol (MCP) JSON-RPC 2.0 `stdio` server and `archway-cms` CLI built over `@archwayai/cms-core` and `@archwayai/mdx-blocks`.
 
 ## Install
 
@@ -8,47 +8,77 @@ Agent-first, **Apache-2.0** Model Context Protocol (MCP) JSON-RPC 2.0 `stdio` se
 pnpm add @archwayai/cms-mcp
 ```
 
-## Safety Model
+## Quick start
 
-1. **Read-only by default:** All 9 inspection, search, navigation, `/llms.txt`, lint, and MDX block tools work out of the box with zero side effects.
-2. **Agents never publish:** No publish, delete, or deploy-branch write tool is exposed. Every write goes through `@archwayai/cms-core/content-api`, which hardcodes `draft: true`, refuses to modify already-published documents, and refuses if `GITHUB_CONTENT_BRANCH` matches the repository deploy branch.
-3. **Two-key Decision Card gate:** Calling `cms_create_draft` or `cms_update_draft` without `confirm: true` returns a structured Decision Card proposal (including deterministic lint and duplicate-similarity previews) with zero disk or network writes. Actual writes execute **only** when BOTH `confirm: true` AND `CMS_MCP_ALLOW_WRITES=1` are set.
-
-## MCP Server (`stdio`)
+Inspect a local MDX directory with the CLI:
 
 ```bash
-CMS_CONTENT_ROOT=./content npx archway-cms-mcp
-# or:
-npx archway-cms mcp --content-root ./content
+npx -y -p @archwayai/cms-mcp archway-cms types --content-root ./content
 ```
 
-### Tools
+Start the MCP `stdio` server directly or wire it into an MCP client config:
 
-| Tool | Mode | Description |
+```json
+{
+  "mcpServers": {
+    "archway-cms": {
+      "command": "npx",
+      "args": ["-y", "-p", "@archwayai/cms-mcp", "archway-cms", "mcp", "--content-root", "./content"]
+    }
+  }
+}
+```
+
+## Safety model
+
+1. Read-only by default. All 15 inspection, search, navigation, `/llms.txt`, lint, block, config diff, and AST patch dry-run tools execute with zero disk or network writes.
+2. Agents never publish. No publish, delete, or deploy-branch write tool exists, and `@archwayai/cms-core/content-api` forces `draft: true` on every document write while refusing to modify published documents.
+3. Two-key Decision Card gate. Calling `cms_create_draft`, `cms_update_draft`, or `cms_config_apply` without approval returns a Decision Card proposal with zero writes. Writes run only when both `confirm: true` and `CMS_MCP_ALLOW_WRITES=1` are set, and live `cms_config_apply` also requires `expected_revision` and `plan_hash`.
+
+## MCP tools
+
+The server registers 18 tools and exposes the `archway://content/config/schema` and `archway://cms/block-ast-manifest` resources.
+
+| Tool | Mode | Purpose |
 | --- | --- | --- |
-| `cms_list_types` | Read-only | List active validated content types, dirs, routeBases, and surfaces. |
-| `cms_list_documents` | Read-only | List documents in a collection with optional status/query/limit filters. |
-| `cms_get_document` | Read-only | Fetch full frontmatter, body, status, and workflow metadata by `slug` or `contentKey`. |
-| `cms_search` | Read-only | Static search across collections (published-only by default; optional `includeDrafts`). |
-| `cms_build_docs_nav` | Read-only | Build flat two-level docs/help sidebar navigation and check category slug clashes. |
-| `cms_build_llms_txt` | Read-only | Generate `/llms.txt` and optional `/llms-full.txt` answer-engine indexes. |
-| `cms_lint_draft` | Read-only | Run MDX syntax, broken-link, schema-bound, FAQ, anti-slop, scheduled-link, and dedup checks. |
-| `cms_parse_mdx_blocks` | Read-only | Parse MDX into lossless `VBlock[]` with byte-exact `rawMdx` slices. |
-| `cms_serialize_mdx_blocks` | Read-only | Validate and serialize `VBlock[]` back into canonical MDX. |
-| `cms_create_draft` | Draft-only (gated) | Propose or write a new **draft** document (`draft: true` forced). |
-| `cms_update_draft` | Draft-only (gated) | Propose or update an existing **draft** document by `contentKey` (`draft: true` forced). |
+| `cms_list_types` | Read-only | List active validated content types, directories, and route bases. |
+| `cms_list_documents` | Read-only | List documents in a collection with optional status, query, and limit filters. |
+| `cms_get_document` | Read-only | Fetch frontmatter, body, status, and workflow metadata by `slug` or `contentKey`. |
+| `cms_search` | Read-only | Search across collections with published-only defaults. |
+| `cms_build_docs_nav` | Read-only | Build two-level sidebar navigation and detect category slug clashes. |
+| `cms_build_llms_txt` | Read-only | Generate `/llms.txt` and optional `/llms-full.txt` indexes. |
+| `cms_lint_draft` | Read-only | Run MDX syntax, broken-link, schema, FAQ, and duplicate checks. |
+| `cms_parse_mdx_blocks` | Read-only | Parse MDX into lossless `VBlock[]` JSON with byte-exact `rawMdx` slices. |
+| `cms_serialize_mdx_blocks` | Read-only | Validate and serialize `VBlock[]` JSON back into canonical MDX. |
+| `cms_config_export` | Read-only | Export effective repository `archway.content.config.v1` JSON. |
+| `cms_config_validate` | Read-only | Validate config JSON and optional overlays offline. |
+| `cms_config_diff` | Read-only | Diff repository state against desired config with risk and `plan_hash`. |
+| `cms_manifest_get` | Read-only | Return the `archway-component-manifest/1` editorial component manifest. |
+| `cms_skills_get` | Read-only | List or read embedded editorial `SKILL.md` guides. |
+| `cms_document_patch_dry_run` | Read-only | Dry-run lock-checked `archway-ast-patch/1` edits in memory. |
+| `cms_create_draft` | Gated write | Propose or write a new draft document with `draft: true` forced. |
+| `cms_update_draft` | Gated write | Propose or update an existing draft document by `contentKey`. |
+| `cms_config_apply` | Gated write | Preview by default or apply `archway.content.config.v1` changes with two-key approval. |
 
-### Environment Variables
+## CLI commands and environment variables
 
-- `CMS_CONTENT_ROOT`: Local content directory (default: `<cwd>/content`).
-- `CMS_CONTENT_TYPES_FILE`: Optional JSON file defining custom `ContentTypeDescriptor[]` (validated fail-closed via `validateContentTypes`).
-- `CMS_MCP_ALLOW_WRITES`: Set to `1` to allow draft-only writes when `confirm: true` is also supplied.
-- `CONTENT_WRITER_PROVIDER`: `local` (default) or `github` (uses `GITHUB_CONTENT_REPO`, `GITHUB_CONTENT_BRANCH`, and `GITHUB_CONTENT_TOKEN` or `GITHUB_APP_*`).
+Binaries `archway-cms`, `archway-cms-mcp`, and `cms-mcp` ship in the package. Key `archway-cms` subcommands cover `mcp`, `types`, `list`, `get`, `search`, `nav`, `llms`, `lint`, `blocks parse`, `blocks serialize`, `draft create`, `draft update`, `config schema`, `config export`, `config validate`, `config diff`, `config drift`, `config apply`, `permissions audit`, and `pack verify`.
 
-## MCP Registry
+| Environment variable | Purpose |
+| --- | --- |
+| `CMS_CONTENT_ROOT` | Local content directory, defaulting to `./content`. |
+| `CMS_CONTENT_TYPES_FILE` | Optional JSON file of custom `ContentTypeDescriptor[]` definitions. |
+| `CMS_MCP_ALLOW_WRITES` | Set to `1` to enable gated writes when `confirm: true` is also supplied. |
+| `CONTENT_WRITER_PROVIDER` | Persistence backend set to `local` by default or `github`. |
 
-Registry metadata lives in [`server.json`](./server.json) (`name: "io.github.Archway-AI/cms-mcp"`, matching `package.json` `mcpName` for official MCP Registry verification at `registry.modelcontextprotocol.io`).
+Registry metadata for `registry.modelcontextprotocol.io` lives in `server.json` under `io.github.Archway-AI/cms-mcp`.
+
+## Links
+
+- [Archway Content repository](https://github.com/Archway-AI/archway-content)
+- [Package source](https://github.com/Archway-AI/archway-content/tree/main/packages/cms-mcp)
+- [Issue tracker](https://github.com/Archway-AI/archway-content/issues)
 
 ## License
 
-Apache-2.0. See [LICENSE](./LICENSE) and [NOTICE](./NOTICE).
+Apache-2.0. See [LICENSE](https://github.com/Archway-AI/archway-content/blob/main/LICENSE) and [NOTICE](https://github.com/Archway-AI/archway-content/blob/main/NOTICE).

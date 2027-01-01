@@ -46,8 +46,8 @@ jobs:
             fi
             echo "=== Publishing ${name}@${version} ($pkg) ==="
             if [ "$DRY_RUN" = "true" ]; then
-              pnpm --dir "$pkg" publish --access public --no-git-checks --dry-run
+              pnpm --dir "$pkg" publish --access public --no-git-checks --embed-readme --dry-run
             else
-              pnpm --dir "$pkg" publish --access public --no-git-checks --provenance
+              pnpm --dir "$pkg" publish --access public --no-git-checks --embed-readme --provenance
             fi
           done
