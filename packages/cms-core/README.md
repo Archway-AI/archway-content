@@ -1,6 +1,6 @@
 # @archwayai/cms-core
 
-Design-free **Apache-2.0** content core for Git-native MDX platforms: pluggable content types, Velite schema generation, validated draft-only authoring, in-process publish gating, GEO/AEO extractors, `/llms.txt` & `/llms-full.txt` generators, headless docs navigation, pure static search, and optional runtime Blob projection.
+Design-free Apache-2.0 content core for Git-native MDX sites. It provides pluggable content types, Velite collection builders, validated draft writes, publish gating, GEO extractors, `/llms.txt` generators, headless docs navigation, static search, and optional runtime Blob projection.
 
 ## Install
 
@@ -8,40 +8,66 @@ Design-free **Apache-2.0** content core for Git-native MDX platforms: pluggable 
 pnpm add @archwayai/cms-core
 ```
 
-Optional peer adapters (install only if used):
+Install optional peer adapters only when you import their subpaths:
 
-- `velite` — if using `@archwayai/cms-core/schema` (`buildContentCollections`)
-- `@vercel/blob` and `@vercel/oidc` — only if using `@archwayai/cms-core/content-source/vercel-blob-store`
+- `velite` for `@archwayai/cms-core/schema` (`buildContentCollections`).
+- `@vercel/blob` and `@vercel/oidc` for `@archwayai/cms-core/content-source/vercel-blob-store`.
 
-## Key Subpath Exports
-
-| Subpath | Purpose |
-| --- | --- |
-| `@archwayai/cms-core` | Core content types (`Post`, `Page`, `AssetRef`, etc.) |
-| `@archwayai/cms-core/schema` | `buildContentCollections({ contentTypes })` Velite schema generator |
-| `@archwayai/cms-core/content-types` | Pluggable `ContentTypeDescriptor` registry (`posts`, `pages`, plus custom types) |
-| `@archwayai/cms-core/content-api` / `/content-api-error` | `createContentApiService`, `createContentReader`, and leaf `ContentApiError` |
-| `@archwayai/cms-core/content-writer` | `createContentWriter` — local filesystem and GitHub branch writes with deploy-branch refusal |
-| `@archwayai/cms-core/content-id` | Stable `<type>:<key>` `contentId` validation, generation, and frontmatter pinning |
-| `@archwayai/cms-core/frontmatter` / `/frontmatter-keys` | Frontmatter parsing and base-owned key sets (`BASE_OWNED_FRONTMATTER_KEYS`) |
-| `@archwayai/cms-core/dates` / `/last-modified` | Safe `dateModifiedOf` and `lastModifiedOf` derivation for articles and pages |
-| `@archwayai/cms-core/review-runs` / `/review-rejection` | Review run grouping and structured draft `ReviewRejectionEvent` validation |
-| `@archwayai/cms-core/content-lint` / `/content-gate` | Deterministic frontmatter & internal-link publish gate |
-| `@archwayai/cms-core/studio-publish` / `/studio-status` | In-process `gatePublish` and publish status derivation |
-| `@archwayai/cms-core/docs-nav` | Headless two-level sidebar builder (`buildNav`, `siblingsOf`, `resolveRelated`, `categorySlug`) |
-| `@archwayai/cms-core/search` | Pure static search index & query engine (`buildIndex`, `searchDocs`, `groupMatches`, `highlightTerms`) |
-| `@archwayai/cms-core/llms` | Curated `/llms.txt` and raw `/llms-full.txt` builders |
-| `@archwayai/cms-core/geo/{extract,faq,comparison}` | Structured GEO/AEO extractors for FAQ, HowTo, and comparison tables |
-| `@archwayai/cms-core/content-source/*` | Runtime manifest, projector, reprojector, and optional Vercel Blob adapter |
-
-## Usage
+## Quick start
 
 ```ts
 import { buildNav } from '@archwayai/cms-core/docs-nav'
 import { buildIndex, searchDocs } from '@archwayai/cms-core/search'
 import { buildLlmsIndex } from '@archwayai/cms-core/llms'
+
+const nav = buildNav(
+  [{ slug: 'intro', title: 'Intro', section: 'Getting Started', order: 1 }],
+  { routeBase: '/docs', groupBy: 'section' }
+)
+
+const index = buildIndex(
+  { docs: [{ slug: 'intro', title: 'Intro', permalink: '/docs/intro', body: 'Hello Archway' }] },
+  { order: ['docs'], labels: { docs: 'Docs' } }
+)
+const matches = searchDocs(index, 'archway')
+
+const llmsTxt = buildLlmsIndex(
+  [{ collection: 'docs', title: 'Intro', description: 'Start here', permalink: '/docs/intro' }],
+  { name: 'Acme', description: 'Acme documentation', url: 'https://example.com' },
+  { order: ['docs'], headings: { docs: 'Docs' } }
+)
 ```
+
+## Key entry points
+
+Import value modules from their explicit subpaths so consumers control their dependency graph.
+
+| Subpath | Role |
+| --- | --- |
+| `@archwayai/cms-core` | Core TypeScript types (`Post`, `Page`, `AssetRef`, `WorkflowRef`). |
+| `@archwayai/cms-core/schema` | `buildContentCollections` Velite collection schema builder. |
+| `@archwayai/cms-core/content-types` | Pluggable `ContentTypeDescriptor` registry and `BUILTIN_CONTENT_TYPES`. |
+| `@archwayai/cms-core/content-api` | `createContentApiService` and `createContentReader`. |
+| `@archwayai/cms-core/content-api-error` | Leaf `ContentApiError` class and HTTP status mapping. |
+| `@archwayai/cms-core/content-writer` | `createContentWriter` for local filesystem and GitHub branch draft writes. |
+| `@archwayai/cms-core/content-id` | Stable `contentId` generation, validation, and frontmatter pinning. |
+| `@archwayai/cms-core/frontmatter` | Frontmatter parser alongside `@archwayai/cms-core/frontmatter-keys`. |
+| `@archwayai/cms-core/dates` | `dateModifiedOf` alongside `lastModifiedOf` in `@archwayai/cms-core/last-modified`. |
+| `@archwayai/cms-core/content-lint` | Frontmatter and internal-link checks alongside `@archwayai/cms-core/content-gate`. |
+| `@archwayai/cms-core/studio-publish` | `buildGateDoc`, `gatePublish`, and status helpers in `@archwayai/cms-core/studio-status`. |
+| `@archwayai/cms-core/review-runs` | Review run grouping and `validateReviewRejectionEvent` in `@archwayai/cms-core/review-rejection`. |
+| `@archwayai/cms-core/docs-nav` | Headless sidebar helpers (`buildNav`, `siblingsOf`, `relatedItems`, `categorySlug`). |
+| `@archwayai/cms-core/search` | Pure static search index and query engine (`buildIndex`, `searchDocs`, `groupMatches`, `highlightTerms`). |
+| `@archwayai/cms-core/llms` | `buildLlmsIndex` for `/llms.txt` and `buildLlmsFull` for `/llms-full.txt`. |
+| `@archwayai/cms-core/geo/extract` | GEO extractors alongside `@archwayai/cms-core/geo/faq` and `@archwayai/cms-core/geo/comparison`. |
+| `@archwayai/cms-core/content-source/runtime-source` | Runtime manifest, projector, reprojector, and optional Vercel Blob adapter. |
+
+## Links
+
+- [Archway Content repository](https://github.com/Archway-AI/archway-content)
+- [Package source](https://github.com/Archway-AI/archway-content/tree/main/packages/cms-core)
+- [Issue tracker](https://github.com/Archway-AI/archway-content/issues)
 
 ## License
 
-Apache-2.0. See [LICENSE](./LICENSE) and [NOTICE](./NOTICE).
+Apache-2.0. See [LICENSE](https://github.com/Archway-AI/archway-content/blob/main/LICENSE) and [NOTICE](https://github.com/Archway-AI/archway-content/blob/main/NOTICE).
